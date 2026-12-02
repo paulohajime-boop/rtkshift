@@ -20,7 +20,9 @@
 
   // ---------- utilidades ----------
   const numeroCampo = (id) => {
-    const t = $(id).value.trim().replace(/\s/g, '').replace(',', '.');
+    // Aceita "1155.48", "1155,48" e "1.155,48".
+    let t = $(id).value.trim().replace(/\s/g, '');
+    if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
     return t === '' ? NaN : Number(t);
   };
   const fmt = (v, casas = 3) => (Number.isFinite(v) ? v.toFixed(casas) : '—');

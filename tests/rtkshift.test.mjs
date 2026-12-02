@@ -240,6 +240,15 @@ test('lê o .txt do PPP', () => {
   assert.equal(RTK.ppp.gradeDoModelo(r.modelo), 'hgeoHNOR2025_IMBITUBA');
 });
 
+test('lê alturas acima de 1000 m com ponto de milhar', () => {
+  const t = PPP_TXT.replace('HGEO   650,12 m', 'HGEO   1.155,48 m').replace('FATCOR -5,432 m', 'FATCOR -12,303 m').replace('HNOR   655,55 m', 'HNOR   1.167,78 m');
+  const r = RTK.ppp.lerTxt(t);
+  assert.equal(r.alturaElipsoidal, 1155.48);
+  assert.equal(r.alturaConvertida, 1167.78);
+  assert.equal(r.fator, -12.303);
+  assert.equal(r.norte, 7511234.567);
+});
+
 test('lê o .txt do PPP com MAPGEO2015', () => {
   const t = PPP_TXT.replace('MODELO hgeoHNOR2025_IMBITUBA', 'MODELO MAPGEO2015').replace('FATCOR', 'ONDGEO').replace('HNOR ', 'HORT ');
   const r = RTK.ppp.lerTxt(t);

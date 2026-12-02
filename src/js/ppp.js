@@ -2,7 +2,15 @@
 (function (RTK) {
   'use strict';
 
-  const numero = (t) => Number(String(t).replace(/[^\d,.\-]/g, '').replace(',', '.'));
+  /**
+   * Número escrito pelo IBGE: "4,177", "-12,303", "1.155,48" (ponto de milhar) ou "7172561.745".
+   * Com vírgula, a vírgula é o decimal e os pontos são separadores de milhar.
+   */
+  function numero(t) {
+    let s = String(t ?? '').replace(/[^\d,.\-]/g, '');
+    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+    return s === '' || s === '-' ? NaN : Number(s);
+  }
 
   /**
    * Resultado padronizado:

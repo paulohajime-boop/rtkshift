@@ -857,7 +857,15 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
 (function (RTK) {
   'use strict';
 
-  const numero = (t) => Number(String(t).replace(/[^\d,.\-]/g, '').replace(',', '.'));
+  /**
+   * Número escrito pelo IBGE: "4,177", "-12,303", "1.155,48" (ponto de milhar) ou "7172561.745".
+   * Com vírgula, a vírgula é o decimal e os pontos são separadores de milhar.
+   */
+  function numero(t) {
+    let s = String(t ?? '').replace(/[^\d,.\-]/g, '');
+    if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+    return s === '' || s === '-' ? NaN : Number(s);
+  }
 
   /**
    * Resultado padronizado:
@@ -1176,7 +1184,9 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
 
   // ---------- utilidades ----------
   const numeroCampo = (id) => {
-    const t = $(id).value.trim().replace(/\s/g, '').replace(',', '.');
+    // Aceita "1155.48", "1155,48" e "1.155,48".
+    let t = $(id).value.trim().replace(/\s/g, '');
+    if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
     return t === '' ? NaN : Number(t);
   };
   const fmt = (v, casas = 3) => (Number.isFinite(v) ? v.toFixed(casas) : '—');
