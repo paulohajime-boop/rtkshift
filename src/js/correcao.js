@@ -41,8 +41,12 @@
       alturaElipsoidal: base.alturaElipsoidal - provisoria.altura,
     };
 
+    // Altura convertida (normal/ortométrica), calculada sempre que o relatório a tiver.
+    const temConvertida = Number.isFinite(base.alturaConvertida);
+    const deltaConvertida = temConvertida ? base.alturaConvertida - provisoria.altura : NaN;
+
     // Ponto a ponto: a grade corrige só a variação do fator em relação à base.
-    const pontoAPonto = usarConvertida && !!p.grade;
+    const pontoAPonto = temConvertida && !!p.grade;
     let fatorBase = NaN;
     if (pontoAPonto) {
       const geoBase = Number.isFinite(base.latitude)
@@ -53,17 +57,24 @@
     }
 
     const inicio = dados.cabecalho ? 1 : 0;
+    const linhasBase = new Set(p.linhasBase ?? (Number.isInteger(p.linhaBase) && p.linhaBase >= 0 ? [p.linhaBase] : []));
+    const iStatus = papeis.indexOf('status');
     const saida = [];
     const invalidas = [];
     const foraGrade = [];
-    let distanciaMax = 0, variacaoMin = Infinity, variacaoMax = -Infinity, nCorrigidos = 0;
+    const naoFix = [];
+    let distanciaMax = 0, variacaoMin = Infinity, variacaoMax = -Infinity, nCorrigidos = 0, baseIncluida = false;
+    const outra = (eleita, elip, conv) => (usarConvertida ? elip : conv);
 
     dados.linhas.forEach((colunas, i) => {
-      if (!colunas.length) return;
-      if (i < inicio) { saida.push({ colunas, corrigido: false }); return; }
-      if (i === p.linhaBase) {
-        if (p.incluirBase) {
-          saida.push({ colunas, corrigido: true, norte: base.norte, leste: base.leste, altura: alturaBase });
+      if (!colunas.length || i < inicio) return;
+      if (linhasBase.has(i)) {
+        if (p.incluirBase && !baseIncluida) {
+          baseIncluida = true;
+          saida.push({
+            colunas, corrigido: true, ehBase: true, norte: base.norte, leste: base.leste,
+            altura: alturaBase, outraAltura: outra(alturaBase, base.alturaElipsoidal, base.alturaConvertida),
+          });
         }
         return;
       }
@@ -77,21 +88,26 @@
       }
       const norte = n + delta.norte;
       const leste = e + delta.leste;
-      let altura = h + delta.altura;
+      const alturaElipsoidal = h + delta.alturaElipsoidal;
+      let alturaConvertida = h + deltaConvertida;
       if (pontoAPonto) {
         const geo = RTK.geodesia.utmParaGeo(leste, norte, base.mc, base.hemisferio);
         const variacao = RTK.grade.interpolar(p.grade, geo.lat, geo.lon) - fatorBase;
         if (Number.isFinite(variacao)) {
-          altura -= variacao;
+          alturaConvertida -= variacao;
           variacaoMin = Math.min(variacaoMin, variacao);
           variacaoMax = Math.max(variacaoMax, variacao);
         } else {
           foraGrade.push(i + 1);
         }
       }
+      const altura = usarConvertida ? alturaConvertida : alturaElipsoidal;
+      if (iStatus >= 0 && colunas[iStatus] && !/fix/i.test(colunas[iStatus])) {
+        naoFix.push(`${colunas[papeis.indexOf('nome')] ?? i + 1} (${colunas[iStatus]})`);
+      }
       distanciaMax = Math.max(distanciaMax, Math.hypot(norte - base.norte, leste - base.leste));
       nCorrigidos++;
-      saida.push({ colunas, corrigido: true, norte, leste, altura });
+      saida.push({ colunas, corrigido: true, norte, leste, altura, outraAltura: outra(altura, alturaElipsoidal, alturaConvertida) });
     });
 
     // ---------- Avisos ----------
@@ -107,7 +123,13 @@
       avisos.push({ nivel: 'atencao', texto: `Há pontos a ${(distanciaMax / 1000).toFixed(1)} km da base. Confira se estão no mesmo fuso UTM.` });
     }
     if (invalidas.length) {
-      avisos.push({ nivel: 'erro', texto: `${invalidas.length} linha(s) sem coordenadas válidas foram mantidas sem correção: ${resumirLista(invalidas)}.` });
+      avisos.push({ nivel: 'erro', texto: `${invalidas.length} linha(s) sem coordenadas válidas não foram exportadas: ${resumirLista(invalidas)}.` });
+    }
+    if (naoFix.length) {
+      avisos.push({ nivel: 'atencao', texto: `${naoFix.length} ponto(s) sem solução FIX: ${resumirLista(naoFix)}.` });
+    }
+    if (linhasBase.size > 1) {
+      avisos.push({ nivel: 'info', texto: `A base aparece ${linhasBase.size} vezes no arquivo; todas foram tratadas como base.` });
     }
     if (foraGrade.length) {
       avisos.push({ nivel: 'erro', texto: `${foraGrade.length} ponto(s) fora da grade ficaram com o fator da base: ${resumirLista(foraGrade)}.` });

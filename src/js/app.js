@@ -135,7 +135,44 @@
     if (!opcoes.manterBase) $('op-linha-base').checked = RTK.pontos.pareceBase(primeira);
     desenharPrevia();
     preencherBaseProvisoria();
+    if (!opcoes.manterPapeis) padroesExportacao(true);
     recalcular();
+  }
+
+  /** Linhas da base provisória no arquivo (todas as repetições). */
+  function linhasBase() {
+    if (!estado.dados || !$('op-linha-base').checked) return [];
+    return RTK.pontos.linhasDaBase(estado.dados, estado.papeis, indicePrimeiraLinha());
+  }
+
+  /** Ajusta a caixa Exportar ao arquivo de entrada. */
+  function padroesExportacao(novoArquivo = false) {
+    const p = estado.papeis;
+    const temCodigo = p.includes('codigo');
+    const temGeo = p.includes('latitude') && p.includes('longitude');
+    $('exp-codigo').disabled = !temCodigo;
+    if (novoArquivo) {
+      const iN = p.indexOf('norte'), iE = p.indexOf('leste');
+      $('exp-ordem').value = iE >= 0 && iN >= 0 && iE < iN ? 'EN' : 'NE';
+      $('exp-separador').value = estado.dados.separador;
+      $('exp-decimal').value = estado.dados.decimal;
+      $('exp-codigo').checked = temCodigo;
+      $('exp-geo').checked = temGeo;
+      $('exp-cabecalho').checked = estado.dados.cabecalho;
+    }
+    if (!temCodigo) $('exp-codigo').checked = false;
+    const formato = RTK.pontos.detectarFormatoGeo(estado.dados, p);
+    estado.formatoGeoEntrada = formato.tipo === 'gms' ? formato : { tipo: 'gms', separador: ':', casas: 5 };
+    if (novoArquivo || !temGeo) $('exp-formato-geo').value = temGeo ? formato.tipo : 'decimal';
+    evitarConflitoDecimal();
+  }
+
+  /** Vírgula não pode ser separador e decimal ao mesmo tempo. */
+  function evitarConflitoDecimal() {
+    const decimalVirgula = $('exp-decimal').value === 'virgula';
+    const opcaoVirgula = [...$('exp-separador').options].find((o) => o.value === 'virgula');
+    opcaoVirgula.disabled = decimalVirgula;
+    if (decimalVirgula && $('exp-separador').value === 'virgula') $('exp-separador').value = 'pontoevirgula';
   }
 
   function indicePrimeiraLinha() {
@@ -156,21 +193,22 @@
       html += '<tr>' + [...Array(d.nColunas).keys()].map((c) => `<th>${escapar(d.linhas[0][c])}</th>`).join('') + '</tr>';
     }
     html += '</thead><tbody>';
-    const iBase = $('op-linha-base').checked ? indicePrimeiraLinha() : -1;
+    const bases = new Set(linhasBase());
     const inicio = d.cabecalho ? 1 : 0;
     d.linhas.slice(inicio).filter((l) => l.length).slice(0, 8).forEach((l) => {
-      const ehBase = d.linhas.indexOf(l) === iBase;
+      const ehBase = bases.has(d.linhas.indexOf(l));
       html += `<tr${ehBase ? ' class="linha-base"' : ''}>` +
         [...Array(d.nColunas).keys()].map((c) => `<td>${escapar(l[c])}</td>`).join('') + '</tr>';
     });
     tabela.innerHTML = html + '</tbody>';
     tabela.querySelectorAll('select').forEach((s) => s.addEventListener('change', () => {
       const c = Number(s.dataset.coluna);
-      // Cada papel (exceto "manter") só pode estar em uma coluna.
-      if (s.value !== 'ignorar') estado.papeis = estado.papeis.map((p) => (p === s.value ? 'ignorar' : p));
+      // Papéis de coordenada, nome, código e status só podem estar em uma coluna.
+      if (RTK.pontos.UNICOS.includes(s.value)) estado.papeis = estado.papeis.map((p) => (p === s.value ? 'ignorar' : p));
       estado.papeis[c] = s.value;
       desenharPrevia();
       preencherBaseProvisoria();
+      padroesExportacao();
       recalcular();
     }));
   }
@@ -196,7 +234,10 @@
     const minhaVersao = ++versaoCalculo;
     const tipoAltura = document.querySelector('input[name=tipo-altura]:checked').value;
     const pontoAPonto = document.querySelector('input[name=conversao]:checked').value === 'ponto';
-    $('fs-conversao').disabled = tipoAltura !== 'convertida';
+    const usaConvertida = tipoAltura === 'convertida' || $('exp-outra-altura').checked;
+    $('fs-conversao').disabled = !usaConvertida;
+    const ort = $('base-tipo').value === 'ortometrica';
+    $('rotulo-outra-altura').textContent = tipoAltura === 'convertida' ? 'Altura elipsoidal' : (ort ? 'Altitude ortométrica' : 'Altitude normal');
 
     const vazio = $('resultado-vazio'), painel = $('resultado');
     const mostrarVazio = (msg, erro = false) => {
@@ -214,22 +255,23 @@
     }
     try {
       const nomeGrade = $('op-grade').value;
-      const grade = tipoAltura === 'convertida' && pontoAPonto ? await obterGrade(nomeGrade) : null;
+      const grade = usaConvertida && pontoAPonto && Number.isFinite(base.alturaConvertida) ? await obterGrade(nomeGrade) : null;
       if (minhaVersao !== versaoCalculo) return;
       const r = RTK.correcao.corrigir({
         base,
         provisoria: { norte: numeroCampo('prov-norte'), leste: numeroCampo('prov-leste'), altura: numeroCampo('prov-h') },
         dados: estado.dados,
         papeis: estado.papeis,
-        linhaBase: $('op-linha-base').checked ? indicePrimeiraLinha() : -1,
+        linhasBase: linhasBase(),
         tipoAltura,
         grade,
         nomeGrade,
         incluirBase: $('op-incluir-base').checked,
       });
-      r.opcoes = { tipoAltura, pontoAPonto: !!grade, nomeGrade, ordem: $('op-ordem').value, base };
+      r.opcoes = { tipoAltura, pontoAPonto: !!grade, nomeGrade, base };
       estado.resultado = r;
       desenharResultado(r);
+      $('previa-saida').textContent = textoSaida(r).split(/\r?\n/).slice(0, 6).join('\n');
       vazio.hidden = true;
       painel.hidden = false;
     } catch (e) {
@@ -275,6 +317,32 @@
     const total = r.saida.filter((s) => s.corrigido).length;
     $('nota-tabela').textContent = total > linhas.length ? `Mostrando ${linhas.length} de ${total} pontos.` : '';
     void d;
+  }
+
+  function nomeAlturaSaida(tipo, ort) {
+    if (tipo === 'elipsoidal') return 'AlturaElipsoidal';
+    return ort ? 'AltitudeOrtometrica' : 'AltitudeNormal';
+  }
+
+  function textoSaida(r) {
+    const ort = r.opcoes.base.tipoAltura === 'ortometrica';
+    const principal = r.opcoes.tipoAltura;
+    const formatoGeo = $('exp-formato-geo').value === 'gms' ? estado.formatoGeoEntrada : { tipo: 'decimal' };
+    return RTK.pontos.montarSaida(estado.dados, estado.papeis, r.saida, {
+      ordem: $('exp-ordem').value,
+      separador: $('exp-separador').value,
+      decimal: $('exp-decimal').value,
+      cabecalho: $('exp-cabecalho').checked,
+      codigo: $('exp-codigo').checked,
+      geo: $('exp-geo').checked,
+      formatoGeo,
+      outraAltura: $('exp-outra-altura').checked,
+      nomeAltura: nomeAlturaSaida(principal, ort),
+      nomeOutraAltura: nomeAlturaSaida(principal === 'convertida' ? 'elipsoidal' : 'convertida', ort),
+      mc: r.opcoes.base.mc,
+      hemisferio: r.opcoes.base.hemisferio,
+      casas: 3,
+    });
   }
 
   function nomeSaida() {
@@ -328,7 +396,10 @@
   function iniciar() {
     for (let f = 18; f <= 25; f++) $('base-fuso').add(new Option(`${f} (MC ${RTK.geodesia.meridianoCentral(f)}°)`, String(f)));
     $('base-fuso').value = '22';
-    for (const [v, t] of Object.entries(RTK.pontos.SEPARADORES)) $('op-separador').add(new Option(t.rotulo, v));
+    for (const [v, t] of Object.entries(RTK.pontos.SEPARADORES)) {
+      $('op-separador').add(new Option(t.rotulo, v));
+      $('exp-separador').add(new Option(t.rotulo, v));
+    }
     for (const [v, t] of Object.entries(GRADES)) $('op-grade').add(new Option(t, v));
 
     prepararSoltar($('soltar-ppp'), $('arquivo-ppp'), carregarPpp);
@@ -336,8 +407,10 @@
 
     ['base-norte', 'base-leste', 'base-h', 'base-H', 'base-modelo', 'prov-norte', 'prov-leste', 'prov-h']
       .forEach((id) => $(id).addEventListener('input', recalcular));
-    ['base-fuso', 'base-hemisferio', 'op-grade', 'op-ordem', 'op-incluir-base']
+    ['base-fuso', 'base-hemisferio', 'op-grade', 'op-incluir-base', 'exp-ordem', 'exp-separador',
+      'exp-formato-geo', 'exp-cabecalho', 'exp-codigo', 'exp-geo', 'exp-outra-altura']
       .forEach((id) => $(id).addEventListener('change', recalcular));
+    $('exp-decimal').addEventListener('change', () => { evitarConflitoDecimal(); recalcular(); });
     $('base-tipo').addEventListener('change', () => { atualizarRotulos(); recalcular(); });
     document.querySelectorAll('input[name=tipo-altura], input[name=conversao]').forEach((r) => r.addEventListener('change', recalcular));
     $('op-separador').addEventListener('change', () => interpretarPontos({ separador: $('op-separador').value }));
@@ -347,7 +420,7 @@
 
     $('baixar-pontos').addEventListener('click', () => {
       const r = estado.resultado;
-      if (r) baixar(nomeSaida(), RTK.pontos.escrever(estado.dados, r.saida, estado.papeis, r.opcoes.ordem, 3));
+      if (r) baixar(nomeSaida(), textoSaida(r));
     });
     $('baixar-relatorio').addEventListener('click', () => {
       const r = estado.resultado;

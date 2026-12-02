@@ -129,13 +129,68 @@ test('altura elipsoidal usa o delta elipsoidal', () => {
   perto(r.saida[0].altura, 801.1111 - 1.5, 1e-6);
 });
 
-test('escreve com 3 casas, troca N/E e mantém nomes', () => {
+const SAIDA_PADRAO = { ordem: 'EN', separador: 'virgula', decimal: 'ponto', cabecalho: false, codigo: true, geo: false, outraAltura: false, nomeAltura: 'AltitudeNormal', nomeOutraAltura: 'AlturaElipsoidal', mc: -51, hemisferio: 'S' };
+
+test('saída: só valores calculados, 3 casas, E/N trocados, sem linhas inválidas', () => {
   const { r, dados, papeis } = corrigirExemplo({ incluirBase: true });
-  const texto = RTK.pontos.escrever(dados, r.saida, papeis, 'EN', 3);
-  const linhas = texto.trim().split('\r\n');
-  assert.equal(linhas[0], 'BASE01,set_base,300019.900,7500009.000,794.000');
-  assert.equal(linhas[1], '1,TN,300200.468,7500099.123,795.111');
-  assert.equal(linhas[3], '3,TN,300300.0000,x,799.9999');
+  const linhas = RTK.pontos.montarSaida(dados, papeis, r.saida, SAIDA_PADRAO).trim().split('\r\n');
+  assert.deepEqual(linhas, [
+    'BASE01,set_base,300019.900,7500009.000,794.000',
+    '1,TN,300200.468,7500099.123,795.111',
+    '2,CERCA,300299.900,7500199.000,794.000',
+  ]);
+});
+
+test('saída: cabeçalho, ponto e vírgula, decimal vírgula e outra altura', () => {
+  const { r, dados, papeis } = corrigirExemplo();
+  const op = { ...SAIDA_PADRAO, ordem: 'NE', separador: 'pontoevirgula', decimal: 'virgula', cabecalho: true, codigo: false, outraAltura: true };
+  const linhas = RTK.pontos.montarSaida(dados, papeis, r.saida, op).trim().split('\r\n');
+  assert.equal(linhas[0], 'Nome;Norte;Leste;AltitudeNormal;AlturaElipsoidal');
+  assert.equal(linhas[1], '1;7500099,123;300200,468;795,111;799,611');
+});
+
+const PONTOS_COMPLETOS = [
+  'B1,7500010.0000,300020.0000,800.0000,-22:33:44.12345,-48:55:01.54321,800.0000,set_base,FIXED,0.000',
+  '1,7500100.0000,300200.0000,801.0000,-22:33:41.20000,-48:54:55.30000,801.0000,cerca,FIXED,0.012',
+  '2,7500200.0000,300300.0000,802.0000,-22:33:38.00000,-48:54:51.90000,802.0000,cota,FLOAT,0.210',
+  'B1,7500010.0000,300020.0000,800.0000,-22:33:44.12345,-48:55:01.54321,800.0000,set_base,FIXED,0.000',
+].join('\n');
+
+test('detecta lat/lon, código depois das coordenadas, status e precisão', () => {
+  const d = RTK.pontos.interpretar(PONTOS_COMPLETOS);
+  const p = RTK.pontos.sugerirColunas(d);
+  assert.deepEqual(p, ['nome', 'norte', 'leste', 'altura', 'latitude', 'longitude', 'ignorar', 'codigo', 'status', 'atributo']);
+  assert.deepEqual(RTK.pontos.detectarFormatoGeo(d, p), { tipo: 'gms', separador: ':', casas: 5 });
+  assert.deepEqual(RTK.pontos.linhasDaBase(d, p, 0), [0, 3]);
+});
+
+test('base repetida, aviso de FLOAT, lat/lon recalculadas e atributos copiados', () => {
+  const dados = RTK.pontos.interpretar(PONTOS_COMPLETOS);
+  const papeis = RTK.pontos.sugerirColunas(dados);
+  const linhasBase = RTK.pontos.linhasDaBase(dados, papeis, 0);
+  const r = RTK.correcao.corrigir({ base: { ...BASE_PPP, mc: -51 }, provisoria: { norte: 7500010, leste: 300020, altura: 800 }, dados, papeis, linhasBase, tipoAltura: 'convertida', grade: null, incluirBase: true });
+  assert.equal(r.saida.filter((s) => s.ehBase).length, 1);
+  assert.equal(r.estatisticas.nCorrigidos, 2);
+  assert.ok(r.avisos.some((a) => a.texto.includes('sem solução FIX') && a.texto.includes('2 (FLOAT)')));
+  assert.ok(r.avisos.some((a) => a.texto.includes('2 vezes')));
+  const op = { ...SAIDA_PADRAO, ordem: 'NE', geo: true, formatoGeo: RTK.pontos.detectarFormatoGeo(dados, papeis) };
+  const linhas = RTK.pontos.montarSaida(dados, papeis, r.saida, op).trim().split('\n');
+  assert.equal(linhas.length, 3);
+  const p1 = linhas[1].split(',');
+  assert.deepEqual([p1[0], p1[1], p1[2], p1[3]], ['1', 'cerca', '7500099.000', '300199.900']);
+  // Latitude recalculada do UTM corrigido, no mesmo formato da entrada.
+  const geo = RTK.geodesia.utmParaGeo(300199.9, 7500099, -51, 'S');
+  assert.equal(p1[5], RTK.pontos.formatarGeo(geo.lat, { tipo: 'gms', separador: ':', casas: 5 }, 'ponto'));
+  assert.match(p1[5], /^-22:\d\d:\d\d\.\d{5}$/);
+  assert.deepEqual(p1.slice(7), ['FIXED', '0.012']);
+  // A linha da base não leva atributos.
+  assert.deepEqual(linhas[0].split(',').slice(7), ['', '']);
+});
+
+test('formato de graus, minutos e segundos', () => {
+  assert.equal(RTK.pontos.formatarGeo(-25.5, { tipo: 'gms', separador: ':', casas: 5 }, 'ponto'), '-25:30:00.00000');
+  assert.equal(RTK.pontos.formatarGeo(-49.999999999, { tipo: 'gms', separador: ':', casas: 3 }, 'ponto'), '-50:00:00.000');
+  assert.equal(RTK.pontos.formatarGeo(-25.123456789, { tipo: 'decimal' }, 'virgula'), '-25,123456789');
 });
 
 test('ponto a ponto: a altura da base continua a do relatório', async () => {

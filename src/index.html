@@ -54,7 +54,7 @@
         <label>Decimal<select id="op-decimal"><option value="ponto">Ponto (1234.567)</option><option value="virgula">Vírgula (1234,567)</option></select></label>
         <label class="caixa"><input type="checkbox" id="op-cabecalho"> Primeira linha é cabeçalho</label>
       </div>
-      <p class="dica">Indique o que é cada coluna. As colunas marcadas como “Manter como está” saem iguais.</p>
+      <p class="dica">Indique o que é cada coluna. Colunas marcadas como “Descartar” não vão para a saída; “Atributo (copiar)” sai igual (ex.: precisões). Latitude e longitude da entrada não são usadas na saída: quando exportadas, são recalculadas a partir do N/E corrigido.</p>
       <div class="tabela-rolagem"><table id="previa"></table></div>
 
       <h3>Base provisória (a coordenada que a base usou em campo)</h3>
@@ -82,16 +82,6 @@
         <label class="radio"><input type="radio" name="conversao" value="ponto"> Ponto a ponto, pela grade
           <select id="op-grade"></select></label>
       </fieldset>
-      <fieldset>
-        <legend>Arquivo de saída</legend>
-        <label>Ordem das coordenadas<select id="op-ordem">
-          <option value="entrada">Igual à entrada</option>
-          <option value="EN">Leste, Norte (E, N)</option>
-          <option value="NE">Norte, Leste (N, E)</option>
-        </select></label>
-        <label class="caixa"><input type="checkbox" id="op-incluir-base"> Incluir a base corrigida no arquivo</label>
-        <p class="dica">Coordenadas com 3 casas decimais (milímetro).</p>
-      </fieldset>
     </div>
   </section>
 
@@ -104,6 +94,35 @@
       <ul class="avisos" id="avisos"></ul>
       <div class="tabela-rolagem"><table id="tabela-resultado"></table></div>
       <p class="dica" id="nota-tabela"></p>
+
+      <fieldset class="exportar">
+        <legend>Exportar</legend>
+        <div class="exportar-linha">
+          <label>Coordenadas<select id="exp-ordem">
+            <option value="NE">Norte, Leste</option>
+            <option value="EN">Leste, Norte</option>
+          </select></label>
+          <label>Separador<select id="exp-separador"></select></label>
+          <label>Decimal<select id="exp-decimal">
+            <option value="ponto">Ponto</option>
+            <option value="virgula">Vírgula</option>
+          </select></label>
+          <label>Latitude/longitude<select id="exp-formato-geo">
+            <option value="gms">Graus:min:seg</option>
+            <option value="decimal">Graus decimais</option>
+          </select></label>
+        </div>
+        <div class="exportar-linha caixas">
+          <label class="caixa"><input type="checkbox" id="exp-cabecalho"> Cabeçalho</label>
+          <label class="caixa"><input type="checkbox" id="exp-codigo"> Código</label>
+          <label class="caixa"><input type="checkbox" id="exp-geo"> Latitude/longitude (recalculadas)</label>
+          <label class="caixa"><input type="checkbox" id="exp-outra-altura"> <span id="rotulo-outra-altura">Altura elipsoidal</span></label>
+          <label class="caixa"><input type="checkbox" id="op-incluir-base"> Base corrigida</label>
+        </div>
+        <p class="dica">Saem só valores calculados (3 casas decimais) e as colunas marcadas como atributo ou status. Prévia:</p>
+        <pre class="previa-saida" id="previa-saida"></pre>
+      </fieldset>
+
       <div class="acoes">
         <button class="botao" id="baixar-pontos">Baixar arquivo corrigido</button>
         <button class="botao botao-claro" id="baixar-relatorio">Baixar relatório (.txt)</button>

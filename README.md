@@ -9,12 +9,12 @@ O aplicativo calcula o deslocamento entre a coordenada provisória da base e a c
 ## Como usar
 
 1. **Base corrigida:** arraste o `.zip` do IBGE-PPP (ou só o `.txt` de resumo, ou o relatório `.pdf`). Também é possível digitar as coordenadas.
-2. **Pontos:** arraste o arquivo exportado da coletora (CSV ou TXT). Confira o separador, o tipo de decimal e o papel de cada coluna (nome, código, Norte, Leste, altura).
-3. **Base provisória:** por padrão é a primeira linha do arquivo, quando ela identifica a base (ex.: `set_base`). Se não for, desmarque a opção e digite a coordenada.
-4. **Opções:** tipo de altura, conversão ponto a ponto e a ordem das coordenadas na saída.
-5. **Resultado:** confira o deslocamento e os avisos e baixe o arquivo corrigido e o relatório.
+2. **Pontos:** arraste o arquivo exportado da coletora (CSV ou TXT). Confira o separador, o tipo de decimal e o papel de cada coluna: nome, código, Norte, Leste, altura, latitude/longitude, status da solução, atributo (copiado como está) ou descartar.
+3. **Base provisória:** por padrão é a primeira linha do arquivo, quando ela identifica a base (ex.: `set_base`). Outras linhas com o mesmo nome ou `set_base` também são tratadas como base. Se não houver, desmarque a opção e digite a coordenada.
+4. **Opções:** tipo de altura e conversão (fator da base ou ponto a ponto).
+5. **Resultado e exportação:** confira o deslocamento e os avisos (por exemplo, pontos sem solução FIX), escolha o formato de saída e baixe o arquivo corrigido e o relatório.
 
-O arquivo corrigido mantém o formato de entrada (separador, colunas extras e nomes dos pontos), com coordenadas em 3 casas decimais.
+O arquivo corrigido contém **somente valores calculados**: nome, Norte, Leste e altura, com 3 casas decimais. Como opções, inclui o código, a latitude/longitude recalculada a partir do UTM corrigido (no formato da entrada ou em graus decimais), a outra altura (elipsoidal ou normal) e a base corrigida. Colunas da entrada só são copiadas quando marcadas como atributo ou status (por exemplo, precisões). A ordem das coordenadas, o separador, o decimal e o cabeçalho são configuráveis.
 
 ## Método
 

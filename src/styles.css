@@ -110,7 +110,7 @@ label.caixa, label.radio { flex-direction: row; align-items: center; gap: 8px; c
 label.radio select { margin-left: 4px; }
 .linha-opcoes { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; margin: 14px 0 6px; }
 .dica { font-size: 13px; color: var(--texto-suave); margin: 8px 0; }
-.colunas-opcoes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.colunas-opcoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 860px) { .colunas-opcoes { grid-template-columns: 1fr; } }
 fieldset { border: 1px solid var(--borda); border-radius: var(--raio); padding: 12px 14px; margin: 0; display: flex; flex-direction: column; gap: 10px; }
 fieldset:disabled { opacity: .5; }
@@ -134,6 +134,16 @@ td.antes { color: var(--texto-suave); }
 .avisos .info { background: var(--info-fundo); color: var(--info); }
 .avisos .atencao { background: var(--atencao-fundo); color: var(--atencao); }
 .avisos .erro { background: var(--erro-fundo); color: var(--erro); }
+fieldset.exportar { margin-top: 16px; }
+.exportar-linha { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; }
+.exportar-linha.caixas { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+@media (max-width: 760px) { .exportar-linha { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.previa-saida {
+  margin: 0; padding: 8px 10px;
+  background: var(--fundo); border: 1px solid var(--borda); border-radius: 7px;
+  font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+  overflow-x: auto; white-space: pre; color: var(--texto);
+}
 .acoes { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
 .botao {
   font: inherit; font-weight: 600;
