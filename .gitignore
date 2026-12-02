@@ -1,0 +1,25 @@
+# Notas de trabalho e configurações locais (não fazem parte do produto)
+CLAUDE.md
+CLAUDE.local.md
+.ai-memory.toml
+.claude/
+
+# Dados de levantamento e relatórios de clientes: nunca entram no repositório
+dados/
+*.pdf
+*.zip
+*.csv
+*.txt
+*.dat
+*.xyz
+*.??o
+*.sum
+*.pos
+
+# Grades originais do IBGE (a versão compacta fica em src/grades/)
+ibge/
+
+# Ambiente
+node_modules/
+.DS_Store
+Thumbs.db

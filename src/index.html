@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RTKShift · Correção de levantamentos RTK pelo IBGE-PPP</title>
+<meta name="description" content="Aplica a correção da base processada no IBGE-PPP a levantamentos RTK feitos com base provisória.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%230b6e4f'/%3E%3Cpath d='M9 20l5-5 4 4 6-8' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>/*@@CSS@@*/</style>
+</head>
+<body>
+<header class="topo">
+  <div class="topo-conteudo">
+    <h1>RTKShift</h1>
+    <p>Correção de levantamentos RTK pela base processada no IBGE-PPP</p>
+  </div>
+  <a id="link-offline" class="botao botao-claro" href="" download="rtkshift.html" hidden>Baixar para usar sem internet</a>
+</header>
+
+<main>
+  <!-- 1. Base corrigida -->
+  <section class="etapa" id="etapa-base">
+    <h2><span class="num">1</span> Base corrigida (IBGE-PPP)</h2>
+    <label class="soltar" id="soltar-ppp">
+      <input type="file" id="arquivo-ppp" accept=".zip,.txt,.pdf">
+      <strong>Arraste aqui o resultado do PPP</strong>
+      <span>.zip completo, o .txt de resumo ou o relatório .pdf — ou preencha os campos abaixo</span>
+    </label>
+    <p class="origem" id="origem-ppp" hidden></p>
+    <div class="grade-campos">
+      <label>Norte (m)<input type="text" inputmode="decimal" id="base-norte"></label>
+      <label>Leste (m)<input type="text" inputmode="decimal" id="base-leste"></label>
+      <label>Fuso UTM<select id="base-fuso"></select></label>
+      <label>Hemisfério<select id="base-hemisferio"><option value="S">Sul</option><option value="N">Norte</option></select></label>
+      <label>Altura elipsoidal (m)<input type="text" inputmode="decimal" id="base-h"></label>
+      <label><span id="rotulo-base-H">Altitude normal (m)</span><input type="text" inputmode="decimal" id="base-H"></label>
+      <label>Tipo da altitude<select id="base-tipo"><option value="normal">Normal (hgeoHNOR)</option><option value="ortometrica">Ortométrica (MAPGEO)</option></select></label>
+      <label>Modelo<input type="text" id="base-modelo" placeholder="ex.: hgeoHNOR2025_IMBITUBA"></label>
+    </div>
+  </section>
+
+  <!-- 2. Pontos -->
+  <section class="etapa" id="etapa-pontos">
+    <h2><span class="num">2</span> Pontos do levantamento RTK</h2>
+    <label class="soltar" id="soltar-pontos">
+      <input type="file" id="arquivo-pontos" accept=".csv,.txt,.dat,.xyz,text/plain">
+      <strong>Arraste aqui o arquivo exportado da coletora</strong>
+      <span>CSV ou TXT, separado por vírgula, ponto e vírgula, tabulação ou espaços</span>
+    </label>
+    <div id="painel-pontos" hidden>
+      <p class="origem" id="origem-pontos"></p>
+      <div class="linha-opcoes">
+        <label>Separador<select id="op-separador"></select></label>
+        <label>Decimal<select id="op-decimal"><option value="ponto">Ponto (1234.567)</option><option value="virgula">Vírgula (1234,567)</option></select></label>
+        <label class="caixa"><input type="checkbox" id="op-cabecalho"> Primeira linha é cabeçalho</label>
+      </div>
+      <p class="dica">Indique o que é cada coluna. As colunas marcadas como “Manter como está” saem iguais.</p>
+      <div class="tabela-rolagem"><table id="previa"></table></div>
+
+      <h3>Base provisória (a coordenada que a base usou em campo)</h3>
+      <label class="caixa"><input type="checkbox" id="op-linha-base"> A primeira linha de dados é a base provisória</label>
+      <div class="grade-campos tres">
+        <label>Norte (m)<input type="text" inputmode="decimal" id="prov-norte"></label>
+        <label>Leste (m)<input type="text" inputmode="decimal" id="prov-leste"></label>
+        <label>Altura elipsoidal (m)<input type="text" inputmode="decimal" id="prov-h"></label>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Opções -->
+  <section class="etapa" id="etapa-opcoes">
+    <h2><span class="num">3</span> Opções</h2>
+    <div class="colunas-opcoes">
+      <fieldset>
+        <legend>Altura de saída</legend>
+        <label class="radio"><input type="radio" name="tipo-altura" value="convertida" checked> <span id="rotulo-convertida">Altitude normal</span> (do PPP)</label>
+        <label class="radio"><input type="radio" name="tipo-altura" value="elipsoidal"> Altura elipsoidal</label>
+      </fieldset>
+      <fieldset id="fs-conversao">
+        <legend>Conversão da altura</legend>
+        <label class="radio"><input type="radio" name="conversao" value="base" checked> Mesmo fator da base para todos os pontos</label>
+        <label class="radio"><input type="radio" name="conversao" value="ponto"> Ponto a ponto, pela grade
+          <select id="op-grade"></select></label>
+      </fieldset>
+      <fieldset>
+        <legend>Arquivo de saída</legend>
+        <label>Ordem das coordenadas<select id="op-ordem">
+          <option value="entrada">Igual à entrada</option>
+          <option value="EN">Leste, Norte (E, N)</option>
+          <option value="NE">Norte, Leste (N, E)</option>
+        </select></label>
+        <label class="caixa"><input type="checkbox" id="op-incluir-base"> Incluir a base corrigida no arquivo</label>
+        <p class="dica">Coordenadas com 3 casas decimais (milímetro).</p>
+      </fieldset>
+    </div>
+  </section>
+
+  <!-- 4. Resultado -->
+  <section class="etapa" id="etapa-resultado">
+    <h2><span class="num">4</span> Resultado</h2>
+    <p class="vazio" id="resultado-vazio">Preencha a base corrigida e carregue os pontos para ver o resultado.</p>
+    <div id="resultado" hidden>
+      <div class="cartoes" id="cartoes"></div>
+      <ul class="avisos" id="avisos"></ul>
+      <div class="tabela-rolagem"><table id="tabela-resultado"></table></div>
+      <p class="dica" id="nota-tabela"></p>
+      <div class="acoes">
+        <button class="botao" id="baixar-pontos">Baixar arquivo corrigido</button>
+        <button class="botao botao-claro" id="baixar-relatorio">Baixar relatório (.txt)</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="rodape">
+  <p>© 2026 Paulo Hajime Gabasa Arimori · Uso sob a licença <a href="https://polyformproject.org/licenses/shield/1.0.0" target="_blank" rel="noopener">PolyForm Shield 1.0.0</a> · Versão @@VERSAO@@</p>
+  <p>Grades de conversão de altitude: modelos hgeoHNOR2020 e hgeoHNOR2025 do <a href="https://www.ibge.gov.br/geociencias/informacoes-sobre-posicionamento-geodesico/servicos-para-posicionamento-geodesico.html" target="_blank" rel="noopener">IBGE</a>. Os arquivos carregados são processados apenas neste navegador e não são enviados a nenhum servidor.</p>
+</footer>
+
+<!--@@GRADES@@-->
+<script>/*@@JS@@*/</script>
+</body>
+</html>

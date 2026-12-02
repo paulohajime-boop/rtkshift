@@ -1,0 +1,227 @@
+// Testes com dados fictícios. Rodar com: npm test
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const raiz = new URL('../', import.meta.url);
+const ler = (c) => readFileSync(new URL(c, raiz), 'utf8');
+for (const m of ['geodesia.js', 'grade.js', 'arquivos.js', 'pontos.js', 'ppp.js', 'correcao.js']) {
+  vm.runInThisContext(ler(`src/js/${m}`), { filename: m });
+}
+const { RTK } = globalThis;
+const perto = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, `${msg ?? ''} ${a} ≠ ${b} (tol ${tol})`);
+
+// ---------------- Geodésia ----------------
+test('UTM ida e volta com erro abaixo de 0,1 mm', () => {
+  const casos = [[-25.5, -49.3, -51], [-3.1, -60.0, -63], [-15.8, -47.9, -45], [-30.0, -51.2, -51], [2.8, -60.7, -63]];
+  for (const [lat, lon, mc] of casos) {
+    const u = RTK.geodesia.geoParaUtm(lat, lon, mc);
+    const g = RTK.geodesia.utmParaGeo(u.leste, u.norte, mc, lat < 0 ? 'S' : 'N');
+    perto(g.lat, lat, 1e-9, 'lat');
+    perto(g.lon, lon, 1e-9, 'lon');
+  }
+});
+
+test('meridiano central no ponto dá leste = 500000 m', () => {
+  const u = RTK.geodesia.geoParaUtm(-20, -51, -51);
+  perto(u.leste, 500000, 1e-6);
+});
+
+test('graus, minutos e segundos', () => {
+  perto(RTK.geodesia.gmsParaGraus('-25 30 36,0000'), -25.51, 1e-12);
+  perto(RTK.geodesia.gmsParaGraus('-49° 15´ 00,0000˝'), -49.25, 1e-12);
+  perto(RTK.geodesia.gmsParaGraus('2 30 00,0'), 2.5, 1e-12);
+});
+
+test('fuso e meridiano central', () => {
+  assert.equal(RTK.geodesia.meridianoCentral(22), -51);
+  assert.equal(RTK.geodesia.fusoDoMeridiano(-45), 23);
+});
+
+// ---------------- Grades ----------------
+test('spline natural reproduz uma reta', () => {
+  const y = [...Array(12).keys()].map((x) => 3 + 2 * x);
+  perto(RTK.grade.splineNatural(y, 5.37), 3 + 2 * 5.37, 1e-12);
+});
+
+test('grades embutidas: descompactam e interpolam no Brasil', async () => {
+  for (const nome of ['hgeoHNOR2020_IMBITUBA', 'hgeoHNOR2025_IMBITUBA']) {
+    const g = await RTK.grade.carregarGrade(ler(`src/grades/${nome}.grd`), RTK.grade.descompactarGzipNavegador);
+    assert.equal(g.valores.length, g.nLon * g.nLat);
+    // Brasília: fator positivo, de alguns metros.
+    const v = RTK.grade.interpolar(g, -15.8, -47.9);
+    assert.ok(v > -20 && v < 20, `${nome}: ${v}`);
+    // Num nó da grade, a spline devolve o próprio valor.
+    const c = 200, r = 300;
+    const lat = (g.j0 + r + 0.5) / g.passo, lon = (g.i0 + c + 0.5) / g.passo;
+    perto(RTK.grade.interpolar(g, lat, lon), g.valores[r * g.nLon + c], 1e-9, nome);
+    // Fora da grade
+    assert.ok(Number.isNaN(RTK.grade.interpolar(g, 40, 10)));
+  }
+});
+
+// ---------------- Arquivo de pontos ----------------
+const PONTOS_VIRGULA = [
+  'BASE01,set_base,7500010.0000,300020.0000,800.0000',
+  '1,TN,7500100.1234,300200.5678,801.1111',
+  '2,CERCA,7500200.0000,300300.0000,799.9999',
+  '3,TN,x,300300.0000,799.9999',
+].join('\r\n');
+
+test('detecta vírgula, sem cabeçalho, e sugere colunas', () => {
+  const d = RTK.pontos.interpretar(PONTOS_VIRGULA);
+  assert.equal(d.separador, 'virgula');
+  assert.equal(d.decimal, 'ponto');
+  assert.equal(d.cabecalho, false);
+  assert.equal(d.quebra, '\r\n');
+  assert.deepEqual(RTK.pontos.sugerirColunas(d), ['nome', 'codigo', 'norte', 'leste', 'altura']);
+  assert.ok(RTK.pontos.pareceBase(d.linhas[0]));
+});
+
+test('detecta ponto e vírgula com decimal vírgula e cabeçalho', () => {
+  const t = 'Nome;E;N;Cota\nP1;300200,567;7500100,123;801,111\nP2;300300,000;7500200,000;799,999\n';
+  const d = RTK.pontos.interpretar(t);
+  assert.equal(d.separador, 'pontoevirgula');
+  assert.equal(d.decimal, 'virgula');
+  assert.equal(d.cabecalho, true);
+  assert.deepEqual(RTK.pontos.sugerirColunas(d), ['nome', 'leste', 'norte', 'altura']);
+});
+
+test('detecta tabulação e espaços', () => {
+  assert.equal(RTK.pontos.interpretar('P1\t300200.5\t7500100.1\t801.1\nP2\t300300.0\t7500200.0\t799.9').separador, 'tab');
+  assert.equal(RTK.pontos.interpretar('P1   300200.5  7500100.1  801.1\nP2  300300.0   7500200.0 799.9').separador, 'espaco');
+});
+
+// ---------------- Correção ----------------
+const BASE_PPP = { norte: 7500009.0000, leste: 300019.9000, mc: -51, hemisferio: 'S', alturaElipsoidal: 798.5, alturaConvertida: 794.0, tipoAltura: 'normal', modelo: 'hgeoHNOR2025_IMBITUBA' };
+
+function corrigirExemplo(extra = {}) {
+  const dados = RTK.pontos.interpretar(PONTOS_VIRGULA);
+  const papeis = RTK.pontos.sugerirColunas(dados);
+  const provisoria = { norte: 7500010, leste: 300020, altura: 800 };
+  const r = RTK.correcao.corrigir({ base: BASE_PPP, provisoria, dados, papeis, linhaBase: 0, tipoAltura: 'convertida', grade: null, incluirBase: false, ...extra });
+  return { r, dados, papeis };
+}
+
+test('aplica o delta e ignora a linha da base', () => {
+  const { r } = corrigirExemplo();
+  perto(r.delta.norte, -1, 1e-9);
+  perto(r.delta.leste, -0.1, 1e-9);
+  perto(r.delta.altura, -6, 1e-9);
+  perto(r.delta.alturaElipsoidal, -1.5, 1e-9);
+  const p1 = r.saida[0];
+  perto(p1.norte, 7500099.1234, 1e-6);
+  perto(p1.leste, 300200.4678, 1e-6);
+  perto(p1.altura, 795.1111, 1e-6);
+  assert.equal(r.estatisticas.nCorrigidos, 2);
+});
+
+test('linha inválida sai sem correção e gera aviso', () => {
+  const { r } = corrigirExemplo();
+  const invalida = r.saida.find((s) => s.colunas[0] === '3');
+  assert.equal(invalida.corrigido, false);
+  assert.ok(r.avisos.some((a) => a.nivel === 'erro' && a.texto.includes('4')));
+});
+
+test('altura elipsoidal usa o delta elipsoidal', () => {
+  const { r } = corrigirExemplo({ tipoAltura: 'elipsoidal' });
+  perto(r.saida[0].altura, 801.1111 - 1.5, 1e-6);
+});
+
+test('escreve com 3 casas, troca N/E e mantém nomes', () => {
+  const { r, dados, papeis } = corrigirExemplo({ incluirBase: true });
+  const texto = RTK.pontos.escrever(dados, r.saida, papeis, 'EN', 3);
+  const linhas = texto.trim().split('\r\n');
+  assert.equal(linhas[0], 'BASE01,set_base,300019.900,7500009.000,794.000');
+  assert.equal(linhas[1], '1,TN,300200.468,7500099.123,795.111');
+  assert.equal(linhas[3], '3,TN,300300.0000,x,799.9999');
+});
+
+test('ponto a ponto: a altura da base continua a do relatório', async () => {
+  const g = await RTK.grade.carregarGrade(ler('src/grades/hgeoHNOR2025_IMBITUBA.grd'), RTK.grade.descompactarGzipNavegador);
+  const { r } = corrigirExemplo({ grade: g, nomeGrade: 'hgeoHNOR2025_IMBITUBA', incluirBase: true });
+  const base = r.saida.find((s) => s.colunas[0] === 'BASE01');
+  perto(base.altura, 794.0, 1e-9);
+  // Pontos a poucas centenas de metros: variação de milímetros.
+  assert.ok(Math.abs(r.estatisticas.variacaoMax) < 0.02 && Math.abs(r.estatisticas.variacaoMin) < 0.02);
+  assert.ok(!r.avisos.some((a) => a.texto.includes('modelo')));
+});
+
+test('avisa quando a grade não é a do modelo do PPP', async () => {
+  const g = await RTK.grade.carregarGrade(ler('src/grades/hgeoHNOR2020_IMBITUBA.grd'), RTK.grade.descompactarGzipNavegador);
+  const { r } = corrigirExemplo({ grade: g, nomeGrade: 'hgeoHNOR2020_IMBITUBA' });
+  assert.ok(r.avisos.some((a) => a.texto.includes('hgeoHNOR2025_IMBITUBA')));
+});
+
+test('avisa o erro do delta em UTM quando é relevante', () => {
+  const dados = RTK.pontos.interpretar('B,base,7500000,300000,800\n1,TN,7530000,330000,800');
+  const papeis = RTK.pontos.sugerirColunas(dados);
+  const base = { ...BASE_PPP, norte: 7499990, leste: 299990 };
+  const r = RTK.correcao.corrigir({ base, provisoria: { norte: 7500000, leste: 300000, altura: 800 }, dados, papeis, linhaBase: 0, tipoAltura: 'elipsoidal', grade: null });
+  assert.ok(r.avisos.some((a) => a.texto.includes('Erro estimado')));
+  assert.ok(r.avisos.some((a) => a.texto.includes('deslocamento horizontal')));
+});
+
+// ---------------- PPP ----------------
+const PPP_TXT = [
+  'PROCES 2026/01/10 10:00:00', 'MARCO  TESTE', 'ORBITA RÁPIDA', 'DATUM  SIRGAS2000, época 2000.4',
+  'LAT    -22 30 00,0000', 'LON    -47 15 00,0000', 'HGEO   650,12 m',
+  'UTMN   7511234,567 m', 'UTME   265432,100 m', 'MC     -45',
+  'MODELO hgeoHNOR2025_IMBITUBA', 'FATCOR -5,432 m', 'INCERT 0,06 m', 'HNOR   655,55 m',
+].join('\n');
+
+test('lê o .txt do PPP', () => {
+  const r = RTK.ppp.lerTxt(PPP_TXT);
+  assert.equal(r.norte, 7511234.567);
+  assert.equal(r.leste, 265432.1);
+  assert.equal(r.mc, -45);
+  assert.equal(r.hemisferio, 'S');
+  assert.equal(r.alturaElipsoidal, 650.12);
+  assert.equal(r.alturaConvertida, 655.55);
+  assert.equal(r.tipoAltura, 'normal');
+  assert.equal(r.fator, -5.432);
+  perto(r.latitude, -22.5, 1e-12);
+  assert.equal(RTK.ppp.gradeDoModelo(r.modelo), 'hgeoHNOR2025_IMBITUBA');
+});
+
+test('lê o .txt do PPP com MAPGEO2015', () => {
+  const t = PPP_TXT.replace('MODELO hgeoHNOR2025_IMBITUBA', 'MODELO MAPGEO2015').replace('FATCOR', 'ONDGEO').replace('HNOR ', 'HORT ');
+  const r = RTK.ppp.lerTxt(t);
+  assert.equal(r.tipoAltura, 'ortometrica');
+  assert.equal(RTK.ppp.gradeDoModelo(r.modelo), null);
+});
+
+test('modelo sem ano é o hgeoHNOR2020', () => {
+  assert.equal(RTK.ppp.gradeDoModelo('hgeoHNOR_IMBITUBA'), 'hgeoHNOR2020_IMBITUBA');
+  assert.equal(RTK.ppp.gradeDoModelo('hgeoHNOR2025_SANTANA'), null);
+});
+
+/** Zip mínimo sem compactação, só para testar a leitura. */
+function zipSimples(arquivos) {
+  const partes = [], central = [];
+  let pos = 0;
+  for (const [nome, texto] of arquivos) {
+    const n = Buffer.from(nome), d = Buffer.from(texto);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(0, 8);
+    local.writeUInt32LE(d.length, 18); local.writeUInt32LE(d.length, 22); local.writeUInt16LE(n.length, 26);
+    const c = Buffer.alloc(46);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(0, 10);
+    c.writeUInt32LE(d.length, 20); c.writeUInt32LE(d.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(pos, 42);
+    partes.push(local, n, d); central.push(c, n);
+    pos += 30 + n.length + d.length;
+  }
+  const dir = Buffer.concat(central);
+  const fim = Buffer.alloc(22);
+  fim.writeUInt32LE(0x06054b50, 0); fim.writeUInt16LE(arquivos.length, 8); fim.writeUInt16LE(arquivos.length, 10);
+  fim.writeUInt32LE(dir.length, 12); fim.writeUInt32LE(pos, 16);
+  return new Uint8Array(Buffer.concat([...partes, dir, fim]));
+}
+
+test('lê o zip do PPP pelo .txt de resumo', async () => {
+  const zip = zipSimples([['TESTE.26o_LEIAME.txt', 'leia-me'], ['TESTE.26o.txt', PPP_TXT]]);
+  const r = await RTK.ppp.lerArquivo('teste.zip', zip);
+  assert.equal(r.origem, 'zip');
+  assert.equal(r.norte, 7511234.567);
+});
