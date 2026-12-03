@@ -241,11 +241,11 @@ test('lê o .txt do PPP', () => {
 });
 
 test('lê alturas acima de 1000 m com ponto de milhar', () => {
-  const t = PPP_TXT.replace('HGEO   650,12 m', 'HGEO   1.155,48 m').replace('FATCOR -5,432 m', 'FATCOR -12,303 m').replace('HNOR   655,55 m', 'HNOR   1.167,78 m');
+  const t = PPP_TXT.replace('HGEO   650,12 m', 'HGEO   1.234,56 m').replace('FATCOR -5,432 m', 'FATCOR -10,456 m').replace('HNOR   655,55 m', 'HNOR   1.245,02 m');
   const r = RTK.ppp.lerTxt(t);
-  assert.equal(r.alturaElipsoidal, 1155.48);
-  assert.equal(r.alturaConvertida, 1167.78);
-  assert.equal(r.fator, -12.303);
+  assert.equal(r.alturaElipsoidal, 1234.56);
+  assert.equal(r.alturaConvertida, 1245.02);
+  assert.equal(r.fator, -10.456);
   assert.equal(r.norte, 7511234.567);
 });
 
@@ -288,4 +288,55 @@ test('lê o zip do PPP pelo .txt de resumo', async () => {
   const r = await RTK.ppp.lerArquivo('teste.zip', zip);
   assert.equal(r.origem, 'zip');
   assert.equal(r.norte, 7511234.567);
+});
+
+// ---------------- Fuso UTM ----------------
+function casoFuso() {
+  // Base perto da divisa: longitude -48,05° fica no fuso 22 (MC -51°); a coletora usou o fuso 23 (MC -45°).
+  const lat = -16, lon = -48.05;
+  const b22 = RTK.geodesia.geoParaUtm(lat, lon, -51);
+  const b23 = RTK.geodesia.geoParaUtm(lat, lon, -45);
+  const base = { norte: b22.norte, leste: b22.leste, mc: -51, hemisferio: 'S', latitude: lat, longitude: lon, alturaElipsoidal: 1000, alturaConvertida: 1012, tipoAltura: 'normal', modelo: 'hgeoHNOR2025_IMBITUBA' };
+  const provisoria = { norte: b23.norte + 0.4, leste: b23.leste - 0.3, altura: 999 };
+  const p1 = { norte: b23.norte + 50, leste: b23.leste + 80 };
+  const texto = `BASE,set_base,${provisoria.norte.toFixed(4)},${provisoria.leste.toFixed(4)},999.0000\n` +
+    `1,TN,${(p1.norte + 0.4).toFixed(4)},${(p1.leste - 0.3).toFixed(4)},1001.0000`;
+  const dados = RTK.pontos.interpretar(texto);
+  const papeis = RTK.pontos.sugerirColunas(dados);
+  return { base, provisoria, p1, dados, papeis, lat, lon };
+}
+
+test('detecta o fuso dos pontos diferente do fuso da base', () => {
+  const { base, provisoria } = casoFuso();
+  const d = RTK.correcao.detectarFusoPontos(base, provisoria);
+  assert.equal(d.mc, -45);
+  assert.equal(d.detectado, true);
+  // Mesmo fuso: continua o da base.
+  assert.equal(RTK.correcao.detectarFusoPontos(BASE_PPP, { norte: 7500010, leste: 300020 }).mc, -51);
+});
+
+test('corrige no fuso dos pontos e exporta no fuso da base', () => {
+  const { base, provisoria, p1, dados, papeis } = casoFuso();
+  const comum = { base, provisoria, dados, papeis, linhasBase: [0], tipoAltura: 'convertida', grade: null, incluirBase: true, mcPontos: -45 };
+  const r = RTK.correcao.corrigir(comum);
+  perto(r.delta.norte, -0.4, 1e-6);
+  perto(r.delta.leste, 0.3, 1e-6);
+  assert.deepEqual(r.fusos, { base: -51, pontos: -45, saida: -51 });
+  const baseSaida = r.saida.find((s) => s.ehBase);
+  perto(baseSaida.norte, base.norte, 1e-6);
+  perto(baseSaida.leste, base.leste, 1e-6);
+  // O ponto corrigido no fuso 23 (p1) aparece convertido para o fuso 22.
+  const g = RTK.geodesia.utmParaGeo(p1.leste, p1.norte, -45, 'S');
+  const esperado = RTK.geodesia.geoParaUtm(g.lat, g.lon, -51);
+  const ponto = r.saida.find((s) => s.corrigido && !s.ehBase);
+  perto(ponto.norte, esperado.norte, 1e-4); // entrada arredondada em 4 casas
+  perto(ponto.leste, esperado.leste, 1e-4);
+  perto(ponto.altura, 1014, 1e-9);
+  assert.ok(r.avisos[0].texto.includes('fuso 23') && r.avisos[0].texto.includes('fuso 22 (fuso da base)'));
+  // Opção de manter no fuso dos pontos.
+  const r23 = RTK.correcao.corrigir({ ...comum, manterFusoPontos: true });
+  assert.equal(r23.fusos.saida, -45);
+  const p23 = r23.saida.find((s) => s.corrigido && !s.ehBase);
+  perto(p23.norte, p1.norte, 1e-4);
+  perto(p23.leste, p1.leste, 1e-4);
 });

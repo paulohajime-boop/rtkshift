@@ -43,6 +43,7 @@
   }
 }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -120,7 +121,7 @@ label.radio select { margin-left: 4px; }
 .dica { font-size: 13px; color: var(--texto-suave); margin: 8px 0; }
 .colunas-opcoes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 860px) { .colunas-opcoes { grid-template-columns: 1fr; } }
-fieldset { border: 1px solid var(--borda); border-radius: var(--raio); padding: 12px 14px; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+fieldset { border: 1px solid var(--borda); border-radius: var(--raio); padding: 12px 14px; margin: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; max-width: 100%; }
 fieldset:disabled { opacity: .5; }
 legend { font-weight: 600; font-size: 14px; padding: 0 6px; }
 .tabela-rolagem { overflow-x: auto; border: 1px solid var(--borda); border-radius: var(--raio); margin-top: 8px; }
@@ -143,6 +144,11 @@ td.antes { color: var(--texto-suave); }
 .avisos .atencao { background: var(--atencao-fundo); color: var(--atencao); }
 .avisos .erro { background: var(--erro-fundo); color: var(--erro); }
 fieldset.exportar { margin-top: 16px; }
+.fuso-pontos { margin-top: 12px; font-size: 13px; color: var(--texto-suave); }
+.fuso-pontos p { margin: 0; }
+.fuso-pontos.diferente { background: var(--info-fundo); color: var(--info); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+.fuso-pontos a { color: inherit; font-weight: 600; }
+.fuso-pontos label { margin-top: 8px; max-width: 320px; }
 .exportar-linha { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; }
 .exportar-linha.caixas { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 @media (max-width: 760px) { .exportar-linha { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -230,6 +236,10 @@ fieldset.exportar { margin-top: 16px; }
         <label>Leste (m)<input type="text" inputmode="decimal" id="prov-leste"></label>
         <label>Altura elipsoidal (m)<input type="text" inputmode="decimal" id="prov-h"></label>
       </div>
+      <div class="fuso-pontos" id="fuso-pontos" hidden>
+        <p id="fuso-texto"></p>
+        <label id="fuso-seletor" hidden>Fuso em que os pontos foram gravados<select id="op-fuso-pontos"></select></label>
+      </div>
     </div>
   </section>
 
@@ -284,6 +294,7 @@ fieldset.exportar { margin-top: 16px; }
           <label class="caixa"><input type="checkbox" id="exp-geo"> Latitude/longitude (recalculadas)</label>
           <label class="caixa"><input type="checkbox" id="exp-outra-altura"> <span id="rotulo-outra-altura">Altura elipsoidal</span></label>
           <label class="caixa"><input type="checkbox" id="op-incluir-base"> Base corrigida</label>
+          <label class="caixa" id="caixa-manter-fuso" hidden><input type="checkbox" id="exp-manter-fuso"> <span id="rotulo-manter-fuso">Manter no fuso dos pontos</span></label>
         </div>
         <p class="dica">Saem só valores calculados (3 casas decimais) e as colunas marcadas como atributo ou status. Prévia:</p>
         <pre class="previa-saida" id="previa-saida"></pre>
@@ -858,7 +869,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
   'use strict';
 
   /**
-   * Número escrito pelo IBGE: "4,177", "-12,303", "1.155,48" (ponto de milhar) ou "7172561.745".
+   * Número escrito pelo IBGE: "4,123", "-10,456", "1.234,56" (ponto de milhar) ou "7500000.123".
    * Com vírgula, a vírgula é o decimal e os pontos são separadores de milhar.
    */
   function numero(t) {
@@ -1002,20 +1013,70 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
   const LIMITE_DELTA_GRANDE = 10; // m
   const LIMITE_DISTANCIA = 50000; // m
 
+  const LIMITE_MESMO_FUSO = 1000;   // m: base provisória a menos disso da base do PPP
+  const LIMITE_OUTRO_FUSO = 10000;  // m: só procura outro fuso se estiver mais longe que isso
+
+  /** Latitude/longitude da base do PPP (do relatório ou a partir do UTM). */
+  function geoDaBase(base) {
+    return Number.isFinite(base.latitude)
+      ? { lat: base.latitude, lon: base.longitude }
+      : RTK.geodesia.utmParaGeo(base.leste, base.norte, base.mc, base.hemisferio);
+  }
+
+  /** Base do PPP escrita em UTM de outro meridiano central. */
+  function baseNoFuso(base, mc) {
+    if (mc === base.mc) return { norte: base.norte, leste: base.leste };
+    const g = geoDaBase(base);
+    return RTK.geodesia.geoParaUtm(g.lat, g.lon, mc);
+  }
+
+  /**
+   * Fuso em que os pontos foram gravados: compara a base provisória com a base do PPP
+   * no fuso do relatório e nos fusos vizinhos. Devolve o meridiano central e se foi detectado.
+   */
+  function detectarFusoPontos(base, provisoria) {
+    if (![base.norte, base.leste, base.mc, provisoria.norte, provisoria.leste].every(Number.isFinite)) {
+      return { mc: base.mc, detectado: false };
+    }
+    const distancia = (mc) => {
+      const b = baseNoFuso(base, mc);
+      return Math.hypot(b.norte - provisoria.norte, b.leste - provisoria.leste);
+    };
+    const noFusoBase = distancia(base.mc);
+    if (noFusoBase < LIMITE_OUTRO_FUSO) return { mc: base.mc, detectado: true, distancia: noFusoBase };
+    let melhor = { mc: base.mc, distancia: noFusoBase };
+    for (const mc of [base.mc - 6, base.mc + 6, base.mc - 12, base.mc + 12]) {
+      const d = distancia(mc);
+      if (d < melhor.distancia) melhor = { mc, distancia: d };
+    }
+    return { mc: melhor.mc, detectado: melhor.distancia < LIMITE_MESMO_FUSO, distancia: melhor.distancia };
+  }
+
   /**
    * @param {object} p
    *   base: resultado de RTK.ppp (ou digitado)
    *   provisoria: { norte, leste, altura }
    *   dados, papeis: de RTK.pontos
-   *   linhaBase: índice da linha da base provisória no arquivo (ou -1)
+   *   linhasBase: índices das linhas da base provisória no arquivo
    *   tipoAltura: 'convertida' | 'elipsoidal'
    *   grade: grade carregada para o cálculo ponto a ponto (ou null)
    *   nomeGrade: nome da grade usada
    *   incluirBase: escrever a base corrigida na saída
+   *   mcPontos: meridiano central em que os pontos foram gravados (padrão: o da base)
+   *   manterFusoPontos: exportar no fuso dos pontos em vez do fuso da base
    */
   function corrigir(p) {
     const { base, provisoria, dados, papeis } = p;
     const avisos = [];
+    const mcPontos = Number.isFinite(p.mcPontos) ? p.mcPontos : base.mc;
+    const mcSaida = p.manterFusoPontos ? mcPontos : base.mc;
+    const baseP = baseNoFuso(base, mcPontos);          // base do PPP no fuso dos pontos
+    const paraSaida = (norte, leste) => {
+      if (mcSaida === mcPontos) return { norte, leste };
+      const g = RTK.geodesia.utmParaGeo(leste, norte, mcPontos, base.hemisferio);
+      return RTK.geodesia.geoParaUtm(g.lat, g.lon, mcSaida);
+    };
+    const baseSaida = baseNoFuso(base, mcSaida);
     const iN = papeis.indexOf('norte'), iE = papeis.indexOf('leste'), iH = papeis.indexOf('altura');
     if (iN < 0 || iE < 0 || iH < 0) throw new Error('Indique as colunas de Norte, Leste e Altura.');
     for (const k of ['norte', 'leste', 'altura']) {
@@ -1030,8 +1091,8 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     }
 
     const delta = {
-      norte: base.norte - provisoria.norte,
-      leste: base.leste - provisoria.leste,
+      norte: baseP.norte - provisoria.norte,
+      leste: baseP.leste - provisoria.leste,
       altura: alturaBase - provisoria.altura,
       alturaElipsoidal: base.alturaElipsoidal - provisoria.altura,
     };
@@ -1044,9 +1105,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     const pontoAPonto = temConvertida && !!p.grade;
     let fatorBase = NaN;
     if (pontoAPonto) {
-      const geoBase = Number.isFinite(base.latitude)
-        ? { lat: base.latitude, lon: base.longitude }
-        : RTK.geodesia.utmParaGeo(base.leste, base.norte, base.mc, base.hemisferio);
+      const geoBase = geoDaBase(base);
       fatorBase = RTK.grade.interpolar(p.grade, geoBase.lat, geoBase.lon);
       if (!Number.isFinite(fatorBase)) throw new Error('A base está fora da área coberta pela grade.');
     }
@@ -1067,7 +1126,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
         if (p.incluirBase && !baseIncluida) {
           baseIncluida = true;
           saida.push({
-            colunas, corrigido: true, ehBase: true, norte: base.norte, leste: base.leste,
+            colunas, corrigido: true, ehBase: true, norte: baseSaida.norte, leste: baseSaida.leste,
             altura: alturaBase, outraAltura: outra(alturaBase, base.alturaElipsoidal, base.alturaConvertida),
           });
         }
@@ -1081,12 +1140,13 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
         saida.push({ colunas, corrigido: false });
         return;
       }
-      const norte = n + delta.norte;
-      const leste = e + delta.leste;
+      // Correção no fuso em que os pontos foram gravados.
+      const norteP = n + delta.norte;
+      const lesteP = e + delta.leste;
       const alturaElipsoidal = h + delta.alturaElipsoidal;
       let alturaConvertida = h + deltaConvertida;
       if (pontoAPonto) {
-        const geo = RTK.geodesia.utmParaGeo(leste, norte, base.mc, base.hemisferio);
+        const geo = RTK.geodesia.utmParaGeo(lesteP, norteP, mcPontos, base.hemisferio);
         const variacao = RTK.grade.interpolar(p.grade, geo.lat, geo.lon) - fatorBase;
         if (Number.isFinite(variacao)) {
           alturaConvertida -= variacao;
@@ -1100,7 +1160,8 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
       if (iStatus >= 0 && colunas[iStatus] && !/fix/i.test(colunas[iStatus])) {
         naoFix.push(`${colunas[papeis.indexOf('nome')] ?? i + 1} (${colunas[iStatus]})`);
       }
-      distanciaMax = Math.max(distanciaMax, Math.hypot(norte - base.norte, leste - base.leste));
+      distanciaMax = Math.max(distanciaMax, Math.hypot(norteP - baseP.norte, lesteP - baseP.leste));
+      const { norte, leste } = paraSaida(norteP, lesteP);
       nCorrigidos++;
       saida.push({ colunas, corrigido: true, norte, leste, altura, outraAltura: outra(altura, alturaElipsoidal, alturaConvertida) });
     });
@@ -1138,10 +1199,21 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
       }
     }
 
+    const fuso = (mc) => RTK.geodesia.fusoDoMeridiano(mc);
+    if (mcPontos !== base.mc) {
+      avisos.unshift({
+        nivel: 'info',
+        texto: mcSaida === base.mc
+          ? `Pontos gravados no fuso ${fuso(mcPontos)}; resultado convertido para o fuso ${fuso(mcSaida)} (fuso da base).`
+          : `Pontos gravados no fuso ${fuso(mcPontos)}; resultado mantido no fuso ${fuso(mcSaida)}, diferente do fuso da base (${fuso(base.mc)}).`,
+      });
+    }
+
     return {
       delta,
       saida,
       avisos,
+      fusos: { base: base.mc, pontos: mcPontos, saida: mcSaida },
       estatisticas: {
         nCorrigidos,
         distanciaMax,
@@ -1158,7 +1230,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     return lista.length > max ? `${t} e mais ${lista.length - max}` : t;
   }
 
-  RTK.correcao = { corrigir };
+  RTK.correcao = { corrigir, detectarFusoPontos, baseNoFuso };
 })(globalThis.RTK || (globalThis.RTK = {}));
 
 // ---- app.js ----
@@ -1184,7 +1256,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
 
   // ---------- utilidades ----------
   const numeroCampo = (id) => {
-    // Aceita "1155.48", "1155,48" e "1.155,48".
+    // Aceita "1234.56", "1234,56" e "1.234,56".
     let t = $(id).value.trim().replace(/\s/g, '');
     if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
     return t === '' ? NaN : Number(t);
@@ -1325,6 +1397,9 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
       $('exp-codigo').checked = temCodigo;
       $('exp-geo').checked = temGeo;
       $('exp-cabecalho').checked = estado.dados.cabecalho;
+      $('exp-manter-fuso').checked = false;
+      $('op-fuso-pontos').value = 'auto';
+      $('fuso-seletor').hidden = true;
     }
     if (!temCodigo) $('exp-codigo').checked = false;
     const formato = RTK.pontos.detectarFormatoGeo(estado.dados, p);
@@ -1394,6 +1469,37 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     $('prov-h').value = valor('altura');
   }
 
+  /** Linha (ou quadro) do fuso dos pontos na seção 2 e a opção de exportação. */
+  function atualizarFuso(base, deteccao, manterFusoPontos) {
+    const fuso = (mc) => RTK.geodesia.fusoDoMeridiano(mc);
+    const mcTexto = (mc) => `MC ${String(mc).replace('-', '−')}°`;
+    const diferente = deteccao.mc !== base.mc;
+    const caixa = $('fuso-pontos');
+    caixa.hidden = false;
+    caixa.classList.toggle('diferente', diferente);
+    const alterar = ' · <a href="#" id="fuso-alterar">alterar</a>';
+    let html;
+    if (!diferente) {
+      const obs = deteccao.manual ? ' (escolhido)' : (deteccao.detectado === false ? ' (não foi possível confirmar pela base provisória)' : '');
+      html = `Fuso dos pontos: <strong>${fuso(deteccao.mc)}</strong>, igual ao da base${obs}`;
+    } else {
+      const como = deteccao.manual ? 'Você indicou que os pontos foram gravados' : 'Os pontos foram gravados';
+      const saida = manterFusoPontos
+        ? `o resultado sai no <strong>fuso ${fuso(deteccao.mc)}</strong>, como escolhido na exportação`
+        : `o resultado sai no <strong>fuso ${fuso(base.mc)}</strong>`;
+      html = `<strong>Pontos em outro fuso UTM.</strong> ${como} no <strong>fuso ${fuso(deteccao.mc)}</strong> (${mcTexto(deteccao.mc)}), ` +
+        `mas a base do PPP está no <strong>fuso ${fuso(base.mc)}</strong> (${mcTexto(base.mc)}), que é o fuso correto para a longitude da base. ` +
+        `A correção leva isso em conta, e ${saida}.`;
+    }
+    $('fuso-texto').innerHTML = html + alterar;
+    $('fuso-alterar').addEventListener('click', (e) => {
+      e.preventDefault();
+      $('fuso-seletor').hidden = !$('fuso-seletor').hidden;
+    });
+    $('caixa-manter-fuso').hidden = !diferente;
+    $('rotulo-manter-fuso').textContent = `Manter no fuso dos pontos (${fuso(deteccao.mc)})`;
+  }
+
   // ---------- 3/4. Cálculo e resultado ----------
   let versaoCalculo = 0;
   async function recalcular() {
@@ -1423,9 +1529,16 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
       const nomeGrade = $('op-grade').value;
       const grade = usaConvertida && pontoAPonto && Number.isFinite(base.alturaConvertida) ? await obterGrade(nomeGrade) : null;
       if (minhaVersao !== versaoCalculo) return;
+      const provisoria = { norte: numeroCampo('prov-norte'), leste: numeroCampo('prov-leste'), altura: numeroCampo('prov-h') };
+      const escolhaFuso = $('op-fuso-pontos').value;
+      const deteccao = escolhaFuso === 'auto'
+        ? RTK.correcao.detectarFusoPontos(base, provisoria)
+        : { mc: RTK.geodesia.meridianoCentral(Number(escolhaFuso)), manual: true };
+      const manterFusoPontos = deteccao.mc !== base.mc && $('exp-manter-fuso').checked;
+      atualizarFuso(base, deteccao, manterFusoPontos);
       const r = RTK.correcao.corrigir({
         base,
-        provisoria: { norte: numeroCampo('prov-norte'), leste: numeroCampo('prov-leste'), altura: numeroCampo('prov-h') },
+        provisoria,
         dados: estado.dados,
         papeis: estado.papeis,
         linhasBase: linhasBase(),
@@ -1433,6 +1546,8 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
         grade,
         nomeGrade,
         incluirBase: $('op-incluir-base').checked,
+        mcPontos: deteccao.mc,
+        manterFusoPontos,
       });
       r.opcoes = { tipoAltura, pontoAPonto: !!grade, nomeGrade, base };
       estado.resultado = r;
@@ -1505,7 +1620,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
       outraAltura: $('exp-outra-altura').checked,
       nomeAltura: nomeAlturaSaida(principal, ort),
       nomeOutraAltura: nomeAlturaSaida(principal === 'convertida' ? 'elipsoidal' : 'convertida', ort),
-      mc: r.opcoes.base.mc,
+      mc: r.fusos.saida,
       hemisferio: r.opcoes.base.hemisferio,
       casas: 3,
     });
@@ -1547,6 +1662,12 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     L.push('');
     L.push('RESUMO');
     L.push(`  Arquivo de pontos: ${estado.nomePontos}`);
+    const fz = (mc) => RTK.geodesia.fusoDoMeridiano(mc);
+    if (r.fusos.pontos === r.fusos.saida && r.fusos.pontos === r.fusos.base) {
+      L.push(`  Fuso UTM: ${fz(r.fusos.base)} (pontos e base no mesmo fuso)`);
+    } else {
+      L.push(`  Fuso UTM: pontos gravados no fuso ${fz(r.fusos.pontos)}; resultado no fuso ${fz(r.fusos.saida)}${r.fusos.saida === r.fusos.base ? ' (fuso da base)' : ` (a base está no fuso ${fz(r.fusos.base)})`}`);
+    }
     L.push(`  Pontos corrigidos: ${r.estatisticas.nCorrigidos}`);
     L.push(`  Maior distância à base: ${(r.estatisticas.distanciaMax / 1000).toFixed(3)} km`);
     L.push(`  Erro estimado do delta em UTM: ${(r.estatisticas.erroUtm * 1000).toFixed(2)} mm`);
@@ -1567,6 +1688,8 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
       $('exp-separador').add(new Option(t.rotulo, v));
     }
     for (const [v, t] of Object.entries(GRADES)) $('op-grade').add(new Option(t, v));
+    $('op-fuso-pontos').add(new Option('Automático (pela base provisória)', 'auto'));
+    for (let f = 18; f <= 25; f++) $('op-fuso-pontos').add(new Option(`${f} (MC ${RTK.geodesia.meridianoCentral(f)}°)`, String(f)));
 
     prepararSoltar($('soltar-ppp'), $('arquivo-ppp'), carregarPpp);
     prepararSoltar($('soltar-pontos'), $('arquivo-pontos'), carregarPontos);
@@ -1574,7 +1697,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     ['base-norte', 'base-leste', 'base-h', 'base-H', 'base-modelo', 'prov-norte', 'prov-leste', 'prov-h']
       .forEach((id) => $(id).addEventListener('input', recalcular));
     ['base-fuso', 'base-hemisferio', 'op-grade', 'op-incluir-base', 'exp-ordem', 'exp-separador',
-      'exp-formato-geo', 'exp-cabecalho', 'exp-codigo', 'exp-geo', 'exp-outra-altura']
+      'exp-formato-geo', 'exp-cabecalho', 'exp-codigo', 'exp-geo', 'exp-outra-altura', 'exp-manter-fuso', 'op-fuso-pontos']
       .forEach((id) => $(id).addEventListener('change', recalcular));
     $('exp-decimal').addEventListener('change', () => { evitarConflitoDecimal(); recalcular(); });
     $('base-tipo').addEventListener('change', () => { atualizarRotulos(); recalcular(); });

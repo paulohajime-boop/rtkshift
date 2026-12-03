@@ -34,7 +34,7 @@ Aplicar o deslocamento diretamente em UTM, em vez de deslocar a base no espaço 
 | hgeoHNOR2025 – Imbituba | IBGE, 2025 | Relatórios PPP com modelo `hgeoHNOR2025_IMBITUBA` |
 | hgeoHNOR2020 – Imbituba | IBGE, 2020 | Relatórios PPP com modelo `hgeoHNOR_IMBITUBA` |
 
-As grades originais estão no [servidor de arquivos do IBGE](https://geoftp.ibge.gov.br/modelos_digitais_de_superficie/modelo_de_ondulacao_geoidal/). No aplicativo, elas ficam armazenadas em milímetros, compactadas (`src/grades/*.grd`). A interpolação reproduz os fatores dos relatórios do IBGE-PPP: 4,09 m (2020) e 4,177 m (2025) no mesmo marco de validação.
+As grades originais estão no [servidor de arquivos do IBGE](https://geoftp.ibge.gov.br/modelos_digitais_de_superficie/modelo_de_ondulacao_geoidal/). No aplicativo, elas ficam armazenadas em milímetros, compactadas (`src/grades/*.grd`). A interpolação reproduz, no milímetro, os fatores de conversão informados nos relatórios do IBGE-PPP com os modelos 2020 e 2025.
 
 Os modelos MAPGEO2015 e hgeoHNOR (Santana) não têm grade embutida. Nesses casos, use a conversão pelo fator da base.
 

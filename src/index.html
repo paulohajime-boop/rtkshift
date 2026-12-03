@@ -64,6 +64,10 @@
         <label>Leste (m)<input type="text" inputmode="decimal" id="prov-leste"></label>
         <label>Altura elipsoidal (m)<input type="text" inputmode="decimal" id="prov-h"></label>
       </div>
+      <div class="fuso-pontos" id="fuso-pontos" hidden>
+        <p id="fuso-texto"></p>
+        <label id="fuso-seletor" hidden>Fuso em que os pontos foram gravados<select id="op-fuso-pontos"></select></label>
+      </div>
     </div>
   </section>
 
@@ -118,6 +122,7 @@
           <label class="caixa"><input type="checkbox" id="exp-geo"> Latitude/longitude (recalculadas)</label>
           <label class="caixa"><input type="checkbox" id="exp-outra-altura"> <span id="rotulo-outra-altura">Altura elipsoidal</span></label>
           <label class="caixa"><input type="checkbox" id="op-incluir-base"> Base corrigida</label>
+          <label class="caixa" id="caixa-manter-fuso" hidden><input type="checkbox" id="exp-manter-fuso"> <span id="rotulo-manter-fuso">Manter no fuso dos pontos</span></label>
         </div>
         <p class="dica">Saem só valores calculados (3 casas decimais) e as colunas marcadas como atributo ou status. Prévia:</p>
         <pre class="previa-saida" id="previa-saida"></pre>

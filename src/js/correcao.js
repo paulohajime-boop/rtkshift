@@ -7,20 +7,70 @@
   const LIMITE_DELTA_GRANDE = 10; // m
   const LIMITE_DISTANCIA = 50000; // m
 
+  const LIMITE_MESMO_FUSO = 1000;   // m: base provisória a menos disso da base do PPP
+  const LIMITE_OUTRO_FUSO = 10000;  // m: só procura outro fuso se estiver mais longe que isso
+
+  /** Latitude/longitude da base do PPP (do relatório ou a partir do UTM). */
+  function geoDaBase(base) {
+    return Number.isFinite(base.latitude)
+      ? { lat: base.latitude, lon: base.longitude }
+      : RTK.geodesia.utmParaGeo(base.leste, base.norte, base.mc, base.hemisferio);
+  }
+
+  /** Base do PPP escrita em UTM de outro meridiano central. */
+  function baseNoFuso(base, mc) {
+    if (mc === base.mc) return { norte: base.norte, leste: base.leste };
+    const g = geoDaBase(base);
+    return RTK.geodesia.geoParaUtm(g.lat, g.lon, mc);
+  }
+
+  /**
+   * Fuso em que os pontos foram gravados: compara a base provisória com a base do PPP
+   * no fuso do relatório e nos fusos vizinhos. Devolve o meridiano central e se foi detectado.
+   */
+  function detectarFusoPontos(base, provisoria) {
+    if (![base.norte, base.leste, base.mc, provisoria.norte, provisoria.leste].every(Number.isFinite)) {
+      return { mc: base.mc, detectado: false };
+    }
+    const distancia = (mc) => {
+      const b = baseNoFuso(base, mc);
+      return Math.hypot(b.norte - provisoria.norte, b.leste - provisoria.leste);
+    };
+    const noFusoBase = distancia(base.mc);
+    if (noFusoBase < LIMITE_OUTRO_FUSO) return { mc: base.mc, detectado: true, distancia: noFusoBase };
+    let melhor = { mc: base.mc, distancia: noFusoBase };
+    for (const mc of [base.mc - 6, base.mc + 6, base.mc - 12, base.mc + 12]) {
+      const d = distancia(mc);
+      if (d < melhor.distancia) melhor = { mc, distancia: d };
+    }
+    return { mc: melhor.mc, detectado: melhor.distancia < LIMITE_MESMO_FUSO, distancia: melhor.distancia };
+  }
+
   /**
    * @param {object} p
    *   base: resultado de RTK.ppp (ou digitado)
    *   provisoria: { norte, leste, altura }
    *   dados, papeis: de RTK.pontos
-   *   linhaBase: índice da linha da base provisória no arquivo (ou -1)
+   *   linhasBase: índices das linhas da base provisória no arquivo
    *   tipoAltura: 'convertida' | 'elipsoidal'
    *   grade: grade carregada para o cálculo ponto a ponto (ou null)
    *   nomeGrade: nome da grade usada
    *   incluirBase: escrever a base corrigida na saída
+   *   mcPontos: meridiano central em que os pontos foram gravados (padrão: o da base)
+   *   manterFusoPontos: exportar no fuso dos pontos em vez do fuso da base
    */
   function corrigir(p) {
     const { base, provisoria, dados, papeis } = p;
     const avisos = [];
+    const mcPontos = Number.isFinite(p.mcPontos) ? p.mcPontos : base.mc;
+    const mcSaida = p.manterFusoPontos ? mcPontos : base.mc;
+    const baseP = baseNoFuso(base, mcPontos);          // base do PPP no fuso dos pontos
+    const paraSaida = (norte, leste) => {
+      if (mcSaida === mcPontos) return { norte, leste };
+      const g = RTK.geodesia.utmParaGeo(leste, norte, mcPontos, base.hemisferio);
+      return RTK.geodesia.geoParaUtm(g.lat, g.lon, mcSaida);
+    };
+    const baseSaida = baseNoFuso(base, mcSaida);
     const iN = papeis.indexOf('norte'), iE = papeis.indexOf('leste'), iH = papeis.indexOf('altura');
     if (iN < 0 || iE < 0 || iH < 0) throw new Error('Indique as colunas de Norte, Leste e Altura.');
     for (const k of ['norte', 'leste', 'altura']) {
@@ -35,8 +85,8 @@
     }
 
     const delta = {
-      norte: base.norte - provisoria.norte,
-      leste: base.leste - provisoria.leste,
+      norte: baseP.norte - provisoria.norte,
+      leste: baseP.leste - provisoria.leste,
       altura: alturaBase - provisoria.altura,
       alturaElipsoidal: base.alturaElipsoidal - provisoria.altura,
     };
@@ -49,9 +99,7 @@
     const pontoAPonto = temConvertida && !!p.grade;
     let fatorBase = NaN;
     if (pontoAPonto) {
-      const geoBase = Number.isFinite(base.latitude)
-        ? { lat: base.latitude, lon: base.longitude }
-        : RTK.geodesia.utmParaGeo(base.leste, base.norte, base.mc, base.hemisferio);
+      const geoBase = geoDaBase(base);
       fatorBase = RTK.grade.interpolar(p.grade, geoBase.lat, geoBase.lon);
       if (!Number.isFinite(fatorBase)) throw new Error('A base está fora da área coberta pela grade.');
     }
@@ -72,7 +120,7 @@
         if (p.incluirBase && !baseIncluida) {
           baseIncluida = true;
           saida.push({
-            colunas, corrigido: true, ehBase: true, norte: base.norte, leste: base.leste,
+            colunas, corrigido: true, ehBase: true, norte: baseSaida.norte, leste: baseSaida.leste,
             altura: alturaBase, outraAltura: outra(alturaBase, base.alturaElipsoidal, base.alturaConvertida),
           });
         }
@@ -86,12 +134,13 @@
         saida.push({ colunas, corrigido: false });
         return;
       }
-      const norte = n + delta.norte;
-      const leste = e + delta.leste;
+      // Correção no fuso em que os pontos foram gravados.
+      const norteP = n + delta.norte;
+      const lesteP = e + delta.leste;
       const alturaElipsoidal = h + delta.alturaElipsoidal;
       let alturaConvertida = h + deltaConvertida;
       if (pontoAPonto) {
-        const geo = RTK.geodesia.utmParaGeo(leste, norte, base.mc, base.hemisferio);
+        const geo = RTK.geodesia.utmParaGeo(lesteP, norteP, mcPontos, base.hemisferio);
         const variacao = RTK.grade.interpolar(p.grade, geo.lat, geo.lon) - fatorBase;
         if (Number.isFinite(variacao)) {
           alturaConvertida -= variacao;
@@ -105,7 +154,8 @@
       if (iStatus >= 0 && colunas[iStatus] && !/fix/i.test(colunas[iStatus])) {
         naoFix.push(`${colunas[papeis.indexOf('nome')] ?? i + 1} (${colunas[iStatus]})`);
       }
-      distanciaMax = Math.max(distanciaMax, Math.hypot(norte - base.norte, leste - base.leste));
+      distanciaMax = Math.max(distanciaMax, Math.hypot(norteP - baseP.norte, lesteP - baseP.leste));
+      const { norte, leste } = paraSaida(norteP, lesteP);
       nCorrigidos++;
       saida.push({ colunas, corrigido: true, norte, leste, altura, outraAltura: outra(altura, alturaElipsoidal, alturaConvertida) });
     });
@@ -143,10 +193,21 @@
       }
     }
 
+    const fuso = (mc) => RTK.geodesia.fusoDoMeridiano(mc);
+    if (mcPontos !== base.mc) {
+      avisos.unshift({
+        nivel: 'info',
+        texto: mcSaida === base.mc
+          ? `Pontos gravados no fuso ${fuso(mcPontos)}; resultado convertido para o fuso ${fuso(mcSaida)} (fuso da base).`
+          : `Pontos gravados no fuso ${fuso(mcPontos)}; resultado mantido no fuso ${fuso(mcSaida)}, diferente do fuso da base (${fuso(base.mc)}).`,
+      });
+    }
+
     return {
       delta,
       saida,
       avisos,
+      fusos: { base: base.mc, pontos: mcPontos, saida: mcSaida },
       estatisticas: {
         nCorrigidos,
         distanciaMax,
@@ -163,5 +224,5 @@
     return lista.length > max ? `${t} e mais ${lista.length - max}` : t;
   }
 
-  RTK.correcao = { corrigir };
+  RTK.correcao = { corrigir, detectarFusoPontos, baseNoFuso };
 })(globalThis.RTK || (globalThis.RTK = {}));

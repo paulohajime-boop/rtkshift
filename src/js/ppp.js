@@ -3,7 +3,7 @@
   'use strict';
 
   /**
-   * Número escrito pelo IBGE: "4,177", "-12,303", "1.155,48" (ponto de milhar) ou "7172561.745".
+   * Número escrito pelo IBGE: "4,123", "-10,456", "1.234,56" (ponto de milhar) ou "7500000.123".
    * Com vírgula, a vírgula é o decimal e os pontos são separadores de milhar.
    */
   function numero(t) {

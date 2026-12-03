@@ -20,7 +20,7 @@
 
   // ---------- utilidades ----------
   const numeroCampo = (id) => {
-    // Aceita "1155.48", "1155,48" e "1.155,48".
+    // Aceita "1234.56", "1234,56" e "1.234,56".
     let t = $(id).value.trim().replace(/\s/g, '');
     if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
     return t === '' ? NaN : Number(t);
@@ -161,6 +161,9 @@
       $('exp-codigo').checked = temCodigo;
       $('exp-geo').checked = temGeo;
       $('exp-cabecalho').checked = estado.dados.cabecalho;
+      $('exp-manter-fuso').checked = false;
+      $('op-fuso-pontos').value = 'auto';
+      $('fuso-seletor').hidden = true;
     }
     if (!temCodigo) $('exp-codigo').checked = false;
     const formato = RTK.pontos.detectarFormatoGeo(estado.dados, p);
@@ -230,6 +233,37 @@
     $('prov-h').value = valor('altura');
   }
 
+  /** Linha (ou quadro) do fuso dos pontos na seção 2 e a opção de exportação. */
+  function atualizarFuso(base, deteccao, manterFusoPontos) {
+    const fuso = (mc) => RTK.geodesia.fusoDoMeridiano(mc);
+    const mcTexto = (mc) => `MC ${String(mc).replace('-', '−')}°`;
+    const diferente = deteccao.mc !== base.mc;
+    const caixa = $('fuso-pontos');
+    caixa.hidden = false;
+    caixa.classList.toggle('diferente', diferente);
+    const alterar = ' · <a href="#" id="fuso-alterar">alterar</a>';
+    let html;
+    if (!diferente) {
+      const obs = deteccao.manual ? ' (escolhido)' : (deteccao.detectado === false ? ' (não foi possível confirmar pela base provisória)' : '');
+      html = `Fuso dos pontos: <strong>${fuso(deteccao.mc)}</strong>, igual ao da base${obs}`;
+    } else {
+      const como = deteccao.manual ? 'Você indicou que os pontos foram gravados' : 'Os pontos foram gravados';
+      const saida = manterFusoPontos
+        ? `o resultado sai no <strong>fuso ${fuso(deteccao.mc)}</strong>, como escolhido na exportação`
+        : `o resultado sai no <strong>fuso ${fuso(base.mc)}</strong>`;
+      html = `<strong>Pontos em outro fuso UTM.</strong> ${como} no <strong>fuso ${fuso(deteccao.mc)}</strong> (${mcTexto(deteccao.mc)}), ` +
+        `mas a base do PPP está no <strong>fuso ${fuso(base.mc)}</strong> (${mcTexto(base.mc)}), que é o fuso correto para a longitude da base. ` +
+        `A correção leva isso em conta, e ${saida}.`;
+    }
+    $('fuso-texto').innerHTML = html + alterar;
+    $('fuso-alterar').addEventListener('click', (e) => {
+      e.preventDefault();
+      $('fuso-seletor').hidden = !$('fuso-seletor').hidden;
+    });
+    $('caixa-manter-fuso').hidden = !diferente;
+    $('rotulo-manter-fuso').textContent = `Manter no fuso dos pontos (${fuso(deteccao.mc)})`;
+  }
+
   // ---------- 3/4. Cálculo e resultado ----------
   let versaoCalculo = 0;
   async function recalcular() {
@@ -259,9 +293,16 @@
       const nomeGrade = $('op-grade').value;
       const grade = usaConvertida && pontoAPonto && Number.isFinite(base.alturaConvertida) ? await obterGrade(nomeGrade) : null;
       if (minhaVersao !== versaoCalculo) return;
+      const provisoria = { norte: numeroCampo('prov-norte'), leste: numeroCampo('prov-leste'), altura: numeroCampo('prov-h') };
+      const escolhaFuso = $('op-fuso-pontos').value;
+      const deteccao = escolhaFuso === 'auto'
+        ? RTK.correcao.detectarFusoPontos(base, provisoria)
+        : { mc: RTK.geodesia.meridianoCentral(Number(escolhaFuso)), manual: true };
+      const manterFusoPontos = deteccao.mc !== base.mc && $('exp-manter-fuso').checked;
+      atualizarFuso(base, deteccao, manterFusoPontos);
       const r = RTK.correcao.corrigir({
         base,
-        provisoria: { norte: numeroCampo('prov-norte'), leste: numeroCampo('prov-leste'), altura: numeroCampo('prov-h') },
+        provisoria,
         dados: estado.dados,
         papeis: estado.papeis,
         linhasBase: linhasBase(),
@@ -269,6 +310,8 @@
         grade,
         nomeGrade,
         incluirBase: $('op-incluir-base').checked,
+        mcPontos: deteccao.mc,
+        manterFusoPontos,
       });
       r.opcoes = { tipoAltura, pontoAPonto: !!grade, nomeGrade, base };
       estado.resultado = r;
@@ -341,7 +384,7 @@
       outraAltura: $('exp-outra-altura').checked,
       nomeAltura: nomeAlturaSaida(principal, ort),
       nomeOutraAltura: nomeAlturaSaida(principal === 'convertida' ? 'elipsoidal' : 'convertida', ort),
-      mc: r.opcoes.base.mc,
+      mc: r.fusos.saida,
       hemisferio: r.opcoes.base.hemisferio,
       casas: 3,
     });
@@ -383,6 +426,12 @@
     L.push('');
     L.push('RESUMO');
     L.push(`  Arquivo de pontos: ${estado.nomePontos}`);
+    const fz = (mc) => RTK.geodesia.fusoDoMeridiano(mc);
+    if (r.fusos.pontos === r.fusos.saida && r.fusos.pontos === r.fusos.base) {
+      L.push(`  Fuso UTM: ${fz(r.fusos.base)} (pontos e base no mesmo fuso)`);
+    } else {
+      L.push(`  Fuso UTM: pontos gravados no fuso ${fz(r.fusos.pontos)}; resultado no fuso ${fz(r.fusos.saida)}${r.fusos.saida === r.fusos.base ? ' (fuso da base)' : ` (a base está no fuso ${fz(r.fusos.base)})`}`);
+    }
     L.push(`  Pontos corrigidos: ${r.estatisticas.nCorrigidos}`);
     L.push(`  Maior distância à base: ${(r.estatisticas.distanciaMax / 1000).toFixed(3)} km`);
     L.push(`  Erro estimado do delta em UTM: ${(r.estatisticas.erroUtm * 1000).toFixed(2)} mm`);
@@ -403,6 +452,8 @@
       $('exp-separador').add(new Option(t.rotulo, v));
     }
     for (const [v, t] of Object.entries(GRADES)) $('op-grade').add(new Option(t, v));
+    $('op-fuso-pontos').add(new Option('Automático (pela base provisória)', 'auto'));
+    for (let f = 18; f <= 25; f++) $('op-fuso-pontos').add(new Option(`${f} (MC ${RTK.geodesia.meridianoCentral(f)}°)`, String(f)));
 
     prepararSoltar($('soltar-ppp'), $('arquivo-ppp'), carregarPpp);
     prepararSoltar($('soltar-pontos'), $('arquivo-pontos'), carregarPontos);
@@ -410,7 +461,7 @@
     ['base-norte', 'base-leste', 'base-h', 'base-H', 'base-modelo', 'prov-norte', 'prov-leste', 'prov-h']
       .forEach((id) => $(id).addEventListener('input', recalcular));
     ['base-fuso', 'base-hemisferio', 'op-grade', 'op-incluir-base', 'exp-ordem', 'exp-separador',
-      'exp-formato-geo', 'exp-cabecalho', 'exp-codigo', 'exp-geo', 'exp-outra-altura']
+      'exp-formato-geo', 'exp-cabecalho', 'exp-codigo', 'exp-geo', 'exp-outra-altura', 'exp-manter-fuso', 'op-fuso-pontos']
       .forEach((id) => $(id).addEventListener('change', recalcular));
     $('exp-decimal').addEventListener('change', () => { evitarConflitoDecimal(); recalcular(); });
     $('base-tipo').addEventListener('change', () => { atualizarRotulos(); recalcular(); });
