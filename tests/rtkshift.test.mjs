@@ -160,7 +160,7 @@ test('detecta lat/lon, código depois das coordenadas, status e precisão', () =
   const d = RTK.pontos.interpretar(PONTOS_COMPLETOS);
   const p = RTK.pontos.sugerirColunas(d);
   assert.deepEqual(p, ['nome', 'norte', 'leste', 'altura', 'latitude', 'longitude', 'ignorar', 'codigo', 'status', 'atributo']);
-  assert.deepEqual(RTK.pontos.detectarFormatoGeo(d, p), { tipo: 'gms', separador: ':', casas: 5 });
+  assert.deepEqual(RTK.pontos.detectarFormatoGeo(d, p), { tipo: 'gms', sepG: ':', sepM: ':', sepS: '', larguraGraus: 0, casas: 5, letra: null });
   assert.deepEqual(RTK.pontos.linhasDaBase(d, p, 0), [0, 3]);
 });
 
@@ -339,4 +339,34 @@ test('corrige no fuso dos pontos e exporta no fuso da base', () => {
   const p23 = r23.saida.find((s) => s.corrigido && !s.ehBase);
   perto(p23.norte, p1.norte, 1e-4);
   perto(p23.leste, p1.leste, 1e-4);
+});
+
+// ---------------- Latitude/longitude no estilo da coletora CHC ----------------
+test('reconhece e repete o formato 022°33′44.12345″S / 048°55′01.54321″W', () => {
+  const texto = [
+    'Nome,Codigo,n,e,h,Lat,Lon',
+    'B1,,7500010.0000,300020.0000,800.0000,022°33′44.12345″S,048°55′01.54321″W',
+    '1,TN,7500100.0000,300200.0000,801.0000,022°33′41.20000″S,048°54′55.30000″W',
+  ].join('\n');
+  const d = RTK.pontos.interpretar(texto);
+  const p = RTK.pontos.sugerirColunas(d);
+  assert.equal(p[5], 'latitude');
+  assert.equal(p[6], 'longitude');
+  const f = RTK.pontos.detectarFormatoGeo(d, p);
+  assert.equal(f.sepG, '°');
+  assert.equal(f.sepM, '′');
+  assert.equal(f.sepS, '″');
+  assert.equal(f.casas, 5);
+  assert.equal(RTK.pontos.formatarGeo(-22.5, f, 'ponto', 'lat'), '022°30′00.00000″S');
+  assert.equal(RTK.pontos.formatarGeo(-48.25, f, 'ponto', 'lon'), '048°15′00.00000″W');
+  assert.equal(RTK.pontos.formatarGeo(2.5, f, 'ponto', 'lat'), '002°30′00.00000″N');
+});
+
+test('aceita letra O (oeste) e graus sem zero à esquerda', () => {
+  const texto = 'P1,7500100.0,300200.0,801.0,22°33\'41.2"S,48°54\'55.3"O\nP2,7500200.0,300300.0,802.0,22°33\'38.0"S,48°54\'51.9"O';
+  const d = RTK.pontos.interpretar(texto);
+  const p = RTK.pontos.sugerirColunas(d);
+  const f = RTK.pontos.detectarFormatoGeo(d, p);
+  assert.equal(RTK.pontos.formatarGeo(-48.25, f, 'ponto', 'lon'), '48°15\'00.0"O');
+  assert.equal(RTK.pontos.formatarGeo(-22.5, f, 'ponto', 'lat'), '22°30\'00.0"S');
 });

@@ -135,6 +135,31 @@ td.antes { color: var(--texto-suave); }
 .avisos .info { background: var(--info-fundo); color: var(--info); }
 .avisos .atencao { background: var(--atencao-fundo); color: var(--atencao); }
 .avisos .erro { background: var(--erro-fundo); color: var(--erro); }
+.topo-acoes { display: flex; gap: 10px; flex-wrap: wrap; }
+dialog.ajuda {
+  width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 48px);
+  padding: 0; border: 1px solid var(--borda); border-radius: var(--raio);
+  background: var(--superficie); color: var(--texto);
+}
+dialog.ajuda[open] { display: flex; flex-direction: column; overflow: hidden; }
+.ajuda-corpo { min-height: 0; }
+dialog.ajuda::backdrop { background: rgba(0, 0, 0, .55); }
+.ajuda-topo { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--borda); }
+.ajuda-topo h2 { margin: 0; font-size: 18px; }
+.fechar { font: inherit; font-size: 24px; line-height: 1; background: none; border: 0; color: var(--texto-suave); cursor: pointer; padding: 2px 8px; border-radius: 6px; }
+.fechar:hover { background: var(--fundo); color: var(--texto); }
+.ajuda-corpo { overflow-y: auto; padding: 6px 22px 22px; }
+.ajuda-indice { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 0 4px; font-size: 13px; }
+.ajuda section { border-top: 1px solid var(--borda); margin-top: 14px; padding-top: 4px; scroll-margin-top: 8px; }
+.ajuda h3 { font-size: 16px; margin: 12px 0 6px; }
+.ajuda h4 { font-size: 14px; margin: 12px 0 4px; }
+.ajuda p, .ajuda li, .ajuda dd { font-size: 14px; }
+.ajuda ul, .ajuda ol { padding-left: 22px; margin: 6px 0; }
+.ajuda li { margin: 3px 0; }
+.ajuda dt { font-weight: 600; font-size: 14px; margin-top: 10px; }
+.ajuda dd { margin: 2px 0 0 0; color: var(--texto-suave); }
+.ajuda code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: var(--fundo); padding: 1px 5px; border-radius: 4px; }
+.ajuda .nota { background: var(--info-fundo); color: var(--info); border-radius: 8px; padding: 8px 12px; }
 fieldset.exportar { margin-top: 16px; }
 .fuso-pontos { margin-top: 12px; font-size: 13px; color: var(--texto-suave); }
 .fuso-pontos p { margin: 0; }

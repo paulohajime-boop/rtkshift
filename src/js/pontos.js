@@ -25,7 +25,9 @@
   // Papéis que só podem estar em uma coluna.
   const UNICOS = ['nome', 'codigo', 'norte', 'leste', 'altura', 'latitude', 'longitude', 'status'];
 
-  const RE_GMS = /^[-+]?\d{1,3}[:\s°]\s*\d{1,2}[:\s´']\s*\d{1,2}(?:[.,]\d+)?["˝]?$/;
+  // Graus, minutos e segundos com qualquer separador, sinal ou letra do hemisfério
+  // (ex.: "-22:33:44.12345", "-22 33 44,1", "022°33′44.12345″S").
+  const RE_GMS = /^([-+]?)(\d{1,3})\s*([:°\s])\s*(\d{1,2})\s*([:\s´'′])\s*(\d{1,2})(?:[.,](\d+))?\s*(["˝″]?)\s*([NSEWLO]?)$/i;
   const RE_STATUS = /^(rtk[\s_-]*)?(fix(ed|o)?|float(ing)?|flutuante|single|aut[oô]nom[oa]|dgps|dgnss|sbas|ppp|nenhum[ao]?|none|invalid[oa]?)$/i;
 
   /** Texto do arquivo: tenta UTF-8 e cai para Windows-1252 se houver caracteres inválidos. */
@@ -159,32 +161,67 @@
 
   // ---------- Saída ----------
 
+  const RE_GMS_PARTES = RE_GMS;
+  const OPOSTA = { S: 'N', N: 'S', W: 'E', E: 'W', O: 'L', L: 'O' };
+
+  /** Formato padrão para GMS quando a entrada não traz latitude/longitude. */
+  const GMS_PADRAO = { tipo: 'gms', sepG: ':', sepM: ':', sepS: '', larguraGraus: 0, casas: 5, letra: null };
+
   /** Formato da latitude/longitude de entrada, para repetir na saída. */
   function detectarFormatoGeo(dados, papeis) {
     const c = papeis.indexOf('latitude');
     if (c < 0) return { tipo: 'decimal' };
     const inicio = dados.cabecalho ? 1 : 0;
-    const exemplo = (dados.linhas.slice(inicio).find((l) => l[c]) || [])[c] || '';
-    const m = exemplo.match(/^[-+]?\d+([:\s°])\s*\d+[:\s´']\s*\d+(?:[.,](\d+))?/);
+    const exemplo = (col) => ((dados.linhas.slice(inicio).find((l) => l[col]) || [])[col] || '').trim();
+    const m = exemplo(c).match(RE_GMS_PARTES);
     if (!m) return { tipo: 'decimal' };
-    return { tipo: 'gms', separador: m[1] === '°' ? '°' : m[1], casas: m[2] ? m[2].length : 5 };
+    const formato = {
+      tipo: 'gms',
+      sepG: m[3] === ' ' ? ' ' : m[3],
+      sepM: m[5] === ' ' ? ' ' : m[5],
+      sepS: m[8] || '',
+      larguraGraus: m[2].length > 1 && m[2].startsWith('0') ? m[2].length : 0,
+      casas: m[7] ? m[7].length : 0,
+      letra: null,
+    };
+    if (m[9]) {
+      // Hemisfério em letra: guarda as letras usadas (ex.: S/N e W/E, ou O/L).
+      const lat = m[9].toUpperCase();
+      const mLon = exemplo(papeis.indexOf('longitude')).match(RE_GMS_PARTES);
+      const lon = mLon && mLon[9] ? mLon[9].toUpperCase() : 'W';
+      formato.letra = {
+        lat: { neg: lat === 'N' ? 'S' : lat, pos: lat === 'N' ? 'N' : OPOSTA[lat] },
+        lon: { neg: lon === 'E' || lon === 'L' ? OPOSTA[lon] : lon, pos: lon === 'E' || lon === 'L' ? lon : OPOSTA[lon] },
+      };
+      // Para longitude: largura dos graus pela própria coluna (ex.: "048").
+      if (mLon && mLon[2].length > 1 && mLon[2].startsWith('0')) formato.larguraGrausLon = mLon[2].length;
+    }
+    return formato;
   }
 
-  function formatarGeo(valor, formato, decimal) {
+  /** Escreve latitude (eixo 'lat') ou longitude (eixo 'lon') no formato dado. */
+  function formatarGeo(valor, formato, decimal, eixo = 'lat') {
     let t;
     if (formato.tipo === 'gms') {
-      const sinal = valor < 0 ? '-' : '';
+      const f = { ...GMS_PADRAO, ...formato };
+      if (formato.separador && !formato.sepG) { f.sepG = formato.separador; f.sepM = formato.separador; }
       let total = Math.abs(valor) * 3600;
-      const fator = 10 ** formato.casas;
+      const fator = 10 ** f.casas;
       total = Math.round(total * fator) / fator;
       const g = Math.floor(total / 3600);
       const m = Math.floor((total - g * 3600) / 60);
       const s = total - g * 3600 - m * 60;
-      const ss = s.toFixed(formato.casas).padStart(formato.casas ? formato.casas + 3 : 2, '0');
+      const ss = s.toFixed(f.casas).padStart(f.casas ? f.casas + 3 : 2, '0');
       const mm = String(m).padStart(2, '0');
-      t = formato.separador === '°'
-        ? `${sinal}${g}°${mm}'${ss}"`
-        : `${sinal}${g}${formato.separador}${mm}${formato.separador}${ss}`;
+      const largura = eixo === 'lon' && f.larguraGrausLon ? f.larguraGrausLon : f.larguraGraus;
+      const gg = String(g).padStart(largura, '0');
+      const corpo = `${gg}${f.sepG}${mm}${f.sepM}${ss}${f.sepS}`;
+      if (f.letra) {
+        const letras = f.letra[eixo];
+        t = corpo + (valor < 0 ? letras.neg : letras.pos);
+      } else {
+        t = (valor < 0 ? '-' : '') + corpo;
+      }
     } else {
       t = valor.toFixed(9);
     }
@@ -218,8 +255,8 @@
     if (op.outraAltura) colunas.push({ titulo: op.nomeOutraAltura, valor: (s) => num(s.outraAltura) });
     if (op.geo) {
       const geo = (s) => s._geo || (s._geo = RTK.geodesia.utmParaGeo(s.leste, s.norte, op.mc, op.hemisferio));
-      colunas.push({ titulo: 'Latitude', valor: (s) => formatarGeo(geo(s).lat, op.formatoGeo, op.decimal) });
-      colunas.push({ titulo: 'Longitude', valor: (s) => formatarGeo(geo(s).lon, op.formatoGeo, op.decimal) });
+      colunas.push({ titulo: 'Latitude', valor: (s) => formatarGeo(geo(s).lat, op.formatoGeo, op.decimal, 'lat') });
+      colunas.push({ titulo: 'Longitude', valor: (s) => formatarGeo(geo(s).lon, op.formatoGeo, op.decimal, 'lon') });
     }
     atributos.forEach((i, k) => colunas.push({
       titulo: nomeColuna(i, papeis[i] === 'status' ? 'Status' : `Atributo${k + 1}`),
@@ -237,6 +274,6 @@
 
   RTK.pontos = {
     SEPARADORES, PAPEIS, UNICOS, decodificar, interpretar, sugerirColunas, pareceBase, linhasDaBase,
-    lerNumero, detectarFormatoGeo, formatarGeo, montarSaida,
+    lerNumero, detectarFormatoGeo, formatarGeo, montarSaida, GMS_PADRAO,
   };
 })(globalThis.RTK || (globalThis.RTK = {}));

@@ -143,6 +143,31 @@ td.antes { color: var(--texto-suave); }
 .avisos .info { background: var(--info-fundo); color: var(--info); }
 .avisos .atencao { background: var(--atencao-fundo); color: var(--atencao); }
 .avisos .erro { background: var(--erro-fundo); color: var(--erro); }
+.topo-acoes { display: flex; gap: 10px; flex-wrap: wrap; }
+dialog.ajuda {
+  width: min(860px, calc(100vw - 32px)); max-height: calc(100vh - 48px);
+  padding: 0; border: 1px solid var(--borda); border-radius: var(--raio);
+  background: var(--superficie); color: var(--texto);
+}
+dialog.ajuda[open] { display: flex; flex-direction: column; overflow: hidden; }
+.ajuda-corpo { min-height: 0; }
+dialog.ajuda::backdrop { background: rgba(0, 0, 0, .55); }
+.ajuda-topo { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--borda); }
+.ajuda-topo h2 { margin: 0; font-size: 18px; }
+.fechar { font: inherit; font-size: 24px; line-height: 1; background: none; border: 0; color: var(--texto-suave); cursor: pointer; padding: 2px 8px; border-radius: 6px; }
+.fechar:hover { background: var(--fundo); color: var(--texto); }
+.ajuda-corpo { overflow-y: auto; padding: 6px 22px 22px; }
+.ajuda-indice { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 0 4px; font-size: 13px; }
+.ajuda section { border-top: 1px solid var(--borda); margin-top: 14px; padding-top: 4px; scroll-margin-top: 8px; }
+.ajuda h3 { font-size: 16px; margin: 12px 0 6px; }
+.ajuda h4 { font-size: 14px; margin: 12px 0 4px; }
+.ajuda p, .ajuda li, .ajuda dd { font-size: 14px; }
+.ajuda ul, .ajuda ol { padding-left: 22px; margin: 6px 0; }
+.ajuda li { margin: 3px 0; }
+.ajuda dt { font-weight: 600; font-size: 14px; margin-top: 10px; }
+.ajuda dd { margin: 2px 0 0 0; color: var(--texto-suave); }
+.ajuda code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: var(--fundo); padding: 1px 5px; border-radius: 4px; }
+.ajuda .nota { background: var(--info-fundo); color: var(--info); border-radius: 8px; padding: 8px 12px; }
 fieldset.exportar { margin-top: 16px; }
 .fuso-pontos { margin-top: 12px; font-size: 13px; color: var(--texto-suave); }
 .fuso-pontos p { margin: 0; }
@@ -186,8 +211,139 @@ fieldset.exportar { margin-top: 16px; }
     <h1>RTKShift</h1>
     <p>Correção de levantamentos RTK pela base processada no IBGE-PPP</p>
   </div>
-  <a id="link-offline" class="botao botao-claro" href="" download="rtkshift.html" hidden>Baixar para usar sem internet</a>
+  <div class="topo-acoes">
+    <button type="button" class="botao botao-claro" id="abrir-ajuda">Como usar</button>
+    <a id="link-offline" class="botao botao-claro" href="" download="rtkshift.html" hidden>Baixar para usar sem internet</a>
+  </div>
 </header>
+
+<dialog class="ajuda" id="ajuda" aria-labelledby="ajuda-titulo">
+  <div class="ajuda-topo">
+    <h2 id="ajuda-titulo">Como usar o RTKShift</h2>
+    <button type="button" class="fechar" id="fechar-ajuda" aria-label="Fechar">×</button>
+  </div>
+  <div class="ajuda-corpo">
+    <nav class="ajuda-indice">
+      <a href="#aj-para-que">Para que serve</a>
+      <a href="#aj-passos">Passo a passo</a>
+      <a href="#aj-entradas">Arquivos aceitos</a>
+      <a href="#aj-colunas">Papéis das colunas</a>
+      <a href="#aj-opcoes">Opções de altura</a>
+      <a href="#aj-exportar">Exportação</a>
+      <a href="#aj-avisos">Avisos</a>
+      <a href="#aj-perguntas">Perguntas frequentes</a>
+      <a href="#aj-limites">Limitações</a>
+    </nav>
+
+    <section id="aj-para-que">
+      <h3>Para que serve</h3>
+      <p>Num levantamento RTK, a base é instalada numa coordenada provisória, normalmente a posição de navegação do próprio receptor. Depois, o arquivo de rastreio da base é processado no <strong>IBGE-PPP</strong>, que devolve a coordenada correta.</p>
+      <p>O RTKShift calcula a diferença (<em>delta</em>) entre a base provisória e a base do PPP e aplica essa diferença em todos os pontos levantados. Os vetores medidos pelo RTK não mudam: o levantamento inteiro é deslocado para a posição correta.</p>
+    </section>
+
+    <section id="aj-passos">
+      <h3>Passo a passo</h3>
+      <ol>
+        <li><strong>Base corrigida.</strong> Arraste o resultado do IBGE-PPP para a área da seção 1. Os campos se preenchem sozinhos. Também dá para digitar os valores.</li>
+        <li><strong>Pontos.</strong> Arraste o arquivo exportado da coletora para a seção 2. Confira o separador, o decimal e o que é cada coluna (veja <a href="#aj-colunas">papéis das colunas</a>).</li>
+        <li><strong>Base provisória.</strong> Se a primeira linha do arquivo for a base (por exemplo, com o código <code>set_base</code>), ela é usada automaticamente. Se não for, desmarque a opção e digite a coordenada que a base usou em campo.</li>
+        <li><strong>Opções.</strong> Escolha a altura de saída e o tipo de conversão (seção 3).</li>
+        <li><strong>Resultado.</strong> Confira os deltas e os avisos, ajuste o formato na caixa <em>Exportar</em> e baixe o arquivo corrigido e o relatório.</li>
+      </ol>
+      <p class="nota">Os arquivos são processados apenas neste navegador. Nada é enviado para a internet.</p>
+    </section>
+
+    <section id="aj-entradas">
+      <h3>Arquivos aceitos</h3>
+      <h4>Resultado do IBGE-PPP (seção 1)</h4>
+      <ul>
+        <li><strong>.zip completo</strong>, como o IBGE envia por e-mail: é a opção mais prática.</li>
+        <li><strong>.txt de resumo</strong> que vem dentro do zip (ex.: <code>BASE.26o.txt</code>).</li>
+        <li><strong>Relatório .pdf</strong>.</li>
+      </ul>
+      <p>É usada a coordenada <strong>SIRGAS2000, época 2000,4</strong>, que o relatório indica como “a que deve ser usada”.</p>
+      <h4>Pontos do levantamento (seção 2)</h4>
+      <ul>
+        <li>Texto (<code>.csv</code>, <code>.txt</code>) separado por <strong>vírgula, ponto e vírgula, tabulação ou espaços</strong>, com ou sem cabeçalho.</li>
+        <li>Decimal com <strong>ponto</strong> (<code>1234.567</code>) ou <strong>vírgula</strong> (<code>1234,567</code>).</li>
+        <li>Coordenadas em <strong>UTM</strong> (Norte, Leste) e altura elipsoidal.</li>
+        <li>Latitude/longitude, se houver, em formatos como <code>-25:30:15.12345</code>, <code>-25 30 15,123</code> ou <code>025°30′15.12345″S</code>.</li>
+      </ul>
+    </section>
+
+    <section id="aj-colunas">
+      <h3>Papéis das colunas</h3>
+      <p>Na tabela da seção 2, cada coluna recebe um papel. O app sugere os papéis, e você pode trocar.</p>
+      <dl>
+        <dt>Nome, Código</dt><dd>Identificação do ponto. Saem iguais.</dd>
+        <dt>Norte, Leste, Altura</dt><dd>Coordenadas que serão corrigidas. Obrigatórias.</dd>
+        <dt>Latitude, Longitude</dt><dd>A lat/lon de entrada não é usada. Se você exportar lat/lon, ela é <strong>recalculada</strong> a partir do N/E corrigido.</dd>
+        <dt>Status da solução</dt><dd>Coluna com FIX, FLOAT, Fixo, Flutuante… O app avisa quais pontos não estão FIX.</dd>
+        <dt>Atributo (copiar)</dt><dd>Sai igual no arquivo corrigido. Use para precisões, PDOP, data e hora etc.</dd>
+        <dt>Descartar</dt><dd>Não vai para o arquivo corrigido.</dd>
+      </dl>
+    </section>
+
+    <section id="aj-opcoes">
+      <h3>Opções de altura</h3>
+      <ul>
+        <li><strong>Altitude normal (ou ortométrica)</strong>: a altura “do mapa”, que o PPP informa junto com o modelo usado (hgeoHNOR ou MAPGEO2015).</li>
+        <li><strong>Altura elipsoidal</strong>: a altura geométrica, medida a partir do elipsoide.</li>
+      </ul>
+      <p>Para a altitude normal há duas formas de conversão:</p>
+      <ul>
+        <li><strong>Mesmo fator da base para todos os pontos</strong> (padrão): usa a diferença entre as duas alturas no ponto da base.</li>
+        <li><strong>Ponto a ponto, pela grade</strong>: usa a grade hgeoHNOR do IBGE para ajustar a variação dessa diferença dentro da área. A altitude da base continua sendo a do relatório. Em áreas de algumas centenas de metros, a diferença costuma ser de poucos milímetros; em áreas maiores, pode chegar a centímetros.</li>
+      </ul>
+    </section>
+
+    <section id="aj-exportar">
+      <h3>Exportação</h3>
+      <p>O arquivo corrigido leva <strong>só valores calculados</strong>: nome, Norte, Leste e altura, com 3 casas decimais (milímetro). Como opções:</p>
+      <ul>
+        <li><strong>Código</strong>, <strong>latitude/longitude recalculadas</strong> (no formato da entrada ou em graus decimais) e a <strong>outra altura</strong>.</li>
+        <li><strong>Base corrigida</strong> como primeira linha.</li>
+        <li>Ordem <strong>Norte, Leste</strong> ou <strong>Leste, Norte</strong>; separador; decimal com ponto ou vírgula; cabeçalho.</li>
+        <li>As colunas marcadas como <em>Atributo</em> ou <em>Status</em> vão no fim da linha.</li>
+      </ul>
+      <p>A prévia mostra as primeiras linhas exatamente como serão gravadas. O <strong>relatório (.txt)</strong> registra a base, os deltas, as opções e os avisos.</p>
+    </section>
+
+    <section id="aj-avisos">
+      <h3>Avisos</h3>
+      <dl>
+        <dt>Pontos em outro fuso UTM</dt><dd>A coletora gravou os pontos num fuso diferente do fuso da base no PPP (comum perto da divisa entre fusos). O app calcula no fuso dos pontos e entrega o resultado no fuso da base, que é o correto. Na exportação, dá para manter o fuso dos pontos. Se a detecção errar, use “alterar”.</dd>
+        <dt>Pontos sem solução FIX</dt><dd>Pontos em FLOAT ou autônomo têm precisão menor. A correção é aplicada, mas vale avaliar se esses pontos servem para o trabalho.</dd>
+        <dt>A base aparece mais de uma vez</dt><dd>O arquivo tem a base repetida (por exemplo, no começo e no fim). Todas as linhas são tratadas como base, e ela sai uma vez só.</dd>
+        <dt>Deslocamento horizontal da base é grande</dt><dd>A base provisória está a mais de 10 m da base do PPP. Confira se o relatório é da mesma base e do mesmo dia.</dd>
+        <dt>Erro estimado por aplicar o delta em UTM</dt><dd>O delta é somado em UTM. Com deslocamentos grandes e pontos longe da base, isso gera um pequeno erro, mostrado quando passa de 1 mm.</dd>
+        <dt>Pontos a mais de 50 km da base</dt><dd>Distância incomum para RTK. Confira o fuso e as coordenadas.</dd>
+        <dt>Linhas sem coordenadas válidas</dt><dd>Linhas em que Norte, Leste ou altura não são números. Elas não vão para o arquivo corrigido.</dd>
+        <dt>Modelo do PPP diferente da grade</dt><dd>No ponto a ponto, a grade escolhida não é a do modelo informado no relatório. Escolha a grade correspondente (2020 ou 2025).</dd>
+      </dl>
+    </section>
+
+    <section id="aj-perguntas">
+      <h3>Perguntas frequentes</h3>
+      <dl>
+        <dt>O meu delta deu um pouco diferente do de um colega. Por quê?</dt><dd>Quase sempre é o arredondamento da base provisória: um arquivo exportado com 3 casas e outro com 4 dão diferenças de décimos de milímetro. O mais preciso é o que tem mais casas.</dd>
+        <dt>Processei a mesma base duas vezes no PPP e a altura mudou.</dt><dd>O IBGE pode usar órbitas e modelos de altura diferentes em cada processamento (por exemplo, hgeoHNOR2020 e hgeoHNOR2025). O app usa o relatório que você carregar e mostra o modelo.</dd>
+        <dt>Altitudes acima de 1000 m aparecem como “1.234,56” no relatório. Tem problema?</dt><dd>Não. O ponto de milhar é reconhecido.</dd>
+        <dt>Posso usar sem internet?</dt><dd>Sim. Use “Baixar para usar sem internet” e abra o arquivo baixado no navegador. Quando houver versão nova, baixe de novo.</dd>
+        <dt>Os meus arquivos ficam guardados em algum lugar?</dt><dd>Não. Tudo é processado no seu navegador, e nada é enviado nem armazenado.</dd>
+      </dl>
+    </section>
+
+    <section id="aj-limites">
+      <h3>Limitações</h3>
+      <ul>
+        <li>Coordenadas em <strong>SIRGAS2000</strong>, projeção <strong>UTM</strong>.</li>
+        <li><strong>Uma base por arquivo.</strong></li>
+        <li>Conversão ponto a ponto apenas para os modelos <strong>hgeoHNOR2020 e hgeoHNOR2025 (Imbituba)</strong>. Para MAPGEO2015 e Santana, use o fator da base.</li>
+      </ul>
+    </section>
+  </div>
+</dialog>
 
 <main>
   <!-- 1. Base corrigida -->
@@ -309,7 +465,7 @@ fieldset.exportar { margin-top: 16px; }
 </main>
 
 <footer class="rodape">
-  <p>© 2026 Paulo Hajime Gabasa Arimori · Uso sob a licença <a href="https://polyformproject.org/licenses/shield/1.0.0" target="_blank" rel="noopener">PolyForm Shield 1.0.0</a> · Versão 1.0.0</p>
+  <p>© 2026 Paulo Hajime Gabasa Arimori · Uso sob a licença <a href="https://polyformproject.org/licenses/shield/1.0.0" target="_blank" rel="noopener">PolyForm Shield 1.0.0</a> · Versão 1.0.0 · <a href="https://github.com/paulohajime-boop/rtkshift" target="_blank" rel="noopener">Código-fonte e método (GitHub)</a></p>
   <p>Grades de conversão de altitude: modelos hgeoHNOR2020 e hgeoHNOR2025 do <a href="https://www.ibge.gov.br/geociencias/informacoes-sobre-posicionamento-geodesico/servicos-para-posicionamento-geodesico.html" target="_blank" rel="noopener">IBGE</a>. Os arquivos carregados são processados apenas neste navegador e não são enviados a nenhum servidor.</p>
 </footer>
 
@@ -404,7 +560,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     return { leste, norte };
   }
 
-  /** Converte "-25 33 21,2711" ou "-25° 33´ 21,2711˝" para graus decimais. */
+  /** Converte "-22 30 15,1234" ou "-22° 30´ 15,1234˝" para graus decimais. */
   function gmsParaGraus(texto) {
     const partes = String(texto).replace(/,/g, '.').match(/-?\d+(?:\.\d+)?/g);
     if (!partes || partes.length < 3) return NaN;
@@ -647,7 +803,9 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
   // Papéis que só podem estar em uma coluna.
   const UNICOS = ['nome', 'codigo', 'norte', 'leste', 'altura', 'latitude', 'longitude', 'status'];
 
-  const RE_GMS = /^[-+]?\d{1,3}[:\s°]\s*\d{1,2}[:\s´']\s*\d{1,2}(?:[.,]\d+)?["˝]?$/;
+  // Graus, minutos e segundos com qualquer separador, sinal ou letra do hemisfério
+  // (ex.: "-22:33:44.12345", "-22 33 44,1", "022°33′44.12345″S").
+  const RE_GMS = /^([-+]?)(\d{1,3})\s*([:°\s])\s*(\d{1,2})\s*([:\s´'′])\s*(\d{1,2})(?:[.,](\d+))?\s*(["˝″]?)\s*([NSEWLO]?)$/i;
   const RE_STATUS = /^(rtk[\s_-]*)?(fix(ed|o)?|float(ing)?|flutuante|single|aut[oô]nom[oa]|dgps|dgnss|sbas|ppp|nenhum[ao]?|none|invalid[oa]?)$/i;
 
   /** Texto do arquivo: tenta UTF-8 e cai para Windows-1252 se houver caracteres inválidos. */
@@ -781,32 +939,67 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
 
   // ---------- Saída ----------
 
+  const RE_GMS_PARTES = RE_GMS;
+  const OPOSTA = { S: 'N', N: 'S', W: 'E', E: 'W', O: 'L', L: 'O' };
+
+  /** Formato padrão para GMS quando a entrada não traz latitude/longitude. */
+  const GMS_PADRAO = { tipo: 'gms', sepG: ':', sepM: ':', sepS: '', larguraGraus: 0, casas: 5, letra: null };
+
   /** Formato da latitude/longitude de entrada, para repetir na saída. */
   function detectarFormatoGeo(dados, papeis) {
     const c = papeis.indexOf('latitude');
     if (c < 0) return { tipo: 'decimal' };
     const inicio = dados.cabecalho ? 1 : 0;
-    const exemplo = (dados.linhas.slice(inicio).find((l) => l[c]) || [])[c] || '';
-    const m = exemplo.match(/^[-+]?\d+([:\s°])\s*\d+[:\s´']\s*\d+(?:[.,](\d+))?/);
+    const exemplo = (col) => ((dados.linhas.slice(inicio).find((l) => l[col]) || [])[col] || '').trim();
+    const m = exemplo(c).match(RE_GMS_PARTES);
     if (!m) return { tipo: 'decimal' };
-    return { tipo: 'gms', separador: m[1] === '°' ? '°' : m[1], casas: m[2] ? m[2].length : 5 };
+    const formato = {
+      tipo: 'gms',
+      sepG: m[3] === ' ' ? ' ' : m[3],
+      sepM: m[5] === ' ' ? ' ' : m[5],
+      sepS: m[8] || '',
+      larguraGraus: m[2].length > 1 && m[2].startsWith('0') ? m[2].length : 0,
+      casas: m[7] ? m[7].length : 0,
+      letra: null,
+    };
+    if (m[9]) {
+      // Hemisfério em letra: guarda as letras usadas (ex.: S/N e W/E, ou O/L).
+      const lat = m[9].toUpperCase();
+      const mLon = exemplo(papeis.indexOf('longitude')).match(RE_GMS_PARTES);
+      const lon = mLon && mLon[9] ? mLon[9].toUpperCase() : 'W';
+      formato.letra = {
+        lat: { neg: lat === 'N' ? 'S' : lat, pos: lat === 'N' ? 'N' : OPOSTA[lat] },
+        lon: { neg: lon === 'E' || lon === 'L' ? OPOSTA[lon] : lon, pos: lon === 'E' || lon === 'L' ? lon : OPOSTA[lon] },
+      };
+      // Para longitude: largura dos graus pela própria coluna (ex.: "048").
+      if (mLon && mLon[2].length > 1 && mLon[2].startsWith('0')) formato.larguraGrausLon = mLon[2].length;
+    }
+    return formato;
   }
 
-  function formatarGeo(valor, formato, decimal) {
+  /** Escreve latitude (eixo 'lat') ou longitude (eixo 'lon') no formato dado. */
+  function formatarGeo(valor, formato, decimal, eixo = 'lat') {
     let t;
     if (formato.tipo === 'gms') {
-      const sinal = valor < 0 ? '-' : '';
+      const f = { ...GMS_PADRAO, ...formato };
+      if (formato.separador && !formato.sepG) { f.sepG = formato.separador; f.sepM = formato.separador; }
       let total = Math.abs(valor) * 3600;
-      const fator = 10 ** formato.casas;
+      const fator = 10 ** f.casas;
       total = Math.round(total * fator) / fator;
       const g = Math.floor(total / 3600);
       const m = Math.floor((total - g * 3600) / 60);
       const s = total - g * 3600 - m * 60;
-      const ss = s.toFixed(formato.casas).padStart(formato.casas ? formato.casas + 3 : 2, '0');
+      const ss = s.toFixed(f.casas).padStart(f.casas ? f.casas + 3 : 2, '0');
       const mm = String(m).padStart(2, '0');
-      t = formato.separador === '°'
-        ? `${sinal}${g}°${mm}'${ss}"`
-        : `${sinal}${g}${formato.separador}${mm}${formato.separador}${ss}`;
+      const largura = eixo === 'lon' && f.larguraGrausLon ? f.larguraGrausLon : f.larguraGraus;
+      const gg = String(g).padStart(largura, '0');
+      const corpo = `${gg}${f.sepG}${mm}${f.sepM}${ss}${f.sepS}`;
+      if (f.letra) {
+        const letras = f.letra[eixo];
+        t = corpo + (valor < 0 ? letras.neg : letras.pos);
+      } else {
+        t = (valor < 0 ? '-' : '') + corpo;
+      }
     } else {
       t = valor.toFixed(9);
     }
@@ -840,8 +1033,8 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     if (op.outraAltura) colunas.push({ titulo: op.nomeOutraAltura, valor: (s) => num(s.outraAltura) });
     if (op.geo) {
       const geo = (s) => s._geo || (s._geo = RTK.geodesia.utmParaGeo(s.leste, s.norte, op.mc, op.hemisferio));
-      colunas.push({ titulo: 'Latitude', valor: (s) => formatarGeo(geo(s).lat, op.formatoGeo, op.decimal) });
-      colunas.push({ titulo: 'Longitude', valor: (s) => formatarGeo(geo(s).lon, op.formatoGeo, op.decimal) });
+      colunas.push({ titulo: 'Latitude', valor: (s) => formatarGeo(geo(s).lat, op.formatoGeo, op.decimal, 'lat') });
+      colunas.push({ titulo: 'Longitude', valor: (s) => formatarGeo(geo(s).lon, op.formatoGeo, op.decimal, 'lon') });
     }
     atributos.forEach((i, k) => colunas.push({
       titulo: nomeColuna(i, papeis[i] === 'status' ? 'Status' : `Atributo${k + 1}`),
@@ -859,7 +1052,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
 
   RTK.pontos = {
     SEPARADORES, PAPEIS, UNICOS, decodificar, interpretar, sugerirColunas, pareceBase, linhasDaBase,
-    lerNumero, detectarFormatoGeo, formatarGeo, montarSaida,
+    lerNumero, detectarFormatoGeo, formatarGeo, montarSaida, GMS_PADRAO,
   };
 })(globalThis.RTK || (globalThis.RTK = {}));
 
@@ -1403,7 +1596,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     }
     if (!temCodigo) $('exp-codigo').checked = false;
     const formato = RTK.pontos.detectarFormatoGeo(estado.dados, p);
-    estado.formatoGeoEntrada = formato.tipo === 'gms' ? formato : { tipo: 'gms', separador: ':', casas: 5 };
+    estado.formatoGeoEntrada = formato.tipo === 'gms' ? formato : RTK.pontos.GMS_PADRAO;
     if (novoArquivo || !temGeo) $('exp-formato-geo').value = temGeo ? formato.tipo : 'decimal';
     evitarConflitoDecimal();
   }
@@ -1680,7 +1873,21 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
   }
 
   // ---------- inicialização ----------
+  function prepararAjuda() {
+    const dialogo = $('ajuda');
+    $('abrir-ajuda').addEventListener('click', () => dialogo.showModal());
+    $('fechar-ajuda').addEventListener('click', () => dialogo.close());
+    // Clicar fora do painel fecha.
+    dialogo.addEventListener('click', (e) => { if (e.target === dialogo) dialogo.close(); });
+    // Índice: rola dentro do painel, sem mexer no endereço da página.
+    dialogo.querySelectorAll('a[href^="#aj-"]').forEach((a) => a.addEventListener('click', (e) => {
+      e.preventDefault();
+      dialogo.querySelector(a.getAttribute('href')).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+  }
+
   function iniciar() {
+    prepararAjuda();
     for (let f = 18; f <= 25; f++) $('base-fuso').add(new Option(`${f} (MC ${RTK.geodesia.meridianoCentral(f)}°)`, String(f)));
     $('base-fuso').value = '22';
     for (const [v, t] of Object.entries(RTK.pontos.SEPARADORES)) {

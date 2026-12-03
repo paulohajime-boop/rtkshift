@@ -80,7 +80,7 @@
     return { leste, norte };
   }
 
-  /** Converte "-25 33 21,2711" ou "-25° 33´ 21,2711˝" para graus decimais. */
+  /** Converte "-22 30 15,1234" ou "-22° 30´ 15,1234˝" para graus decimais. */
   function gmsParaGraus(texto) {
     const partes = String(texto).replace(/,/g, '.').match(/-?\d+(?:\.\d+)?/g);
     if (!partes || partes.length < 3) return NaN;

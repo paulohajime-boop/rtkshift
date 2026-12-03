@@ -167,7 +167,7 @@
     }
     if (!temCodigo) $('exp-codigo').checked = false;
     const formato = RTK.pontos.detectarFormatoGeo(estado.dados, p);
-    estado.formatoGeoEntrada = formato.tipo === 'gms' ? formato : { tipo: 'gms', separador: ':', casas: 5 };
+    estado.formatoGeoEntrada = formato.tipo === 'gms' ? formato : RTK.pontos.GMS_PADRAO;
     if (novoArquivo || !temGeo) $('exp-formato-geo').value = temGeo ? formato.tipo : 'decimal';
     evitarConflitoDecimal();
   }
@@ -444,7 +444,21 @@
   }
 
   // ---------- inicialização ----------
+  function prepararAjuda() {
+    const dialogo = $('ajuda');
+    $('abrir-ajuda').addEventListener('click', () => dialogo.showModal());
+    $('fechar-ajuda').addEventListener('click', () => dialogo.close());
+    // Clicar fora do painel fecha.
+    dialogo.addEventListener('click', (e) => { if (e.target === dialogo) dialogo.close(); });
+    // Índice: rola dentro do painel, sem mexer no endereço da página.
+    dialogo.querySelectorAll('a[href^="#aj-"]').forEach((a) => a.addEventListener('click', (e) => {
+      e.preventDefault();
+      dialogo.querySelector(a.getAttribute('href')).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }));
+  }
+
   function iniciar() {
+    prepararAjuda();
     for (let f = 18; f <= 25; f++) $('base-fuso').add(new Option(`${f} (MC ${RTK.geodesia.meridianoCentral(f)}°)`, String(f)));
     $('base-fuso').value = '22';
     for (const [v, t] of Object.entries(RTK.pontos.SEPARADORES)) {

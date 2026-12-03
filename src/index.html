@@ -14,8 +14,139 @@
     <h1>RTKShift</h1>
     <p>Correção de levantamentos RTK pela base processada no IBGE-PPP</p>
   </div>
-  <a id="link-offline" class="botao botao-claro" href="" download="rtkshift.html" hidden>Baixar para usar sem internet</a>
+  <div class="topo-acoes">
+    <button type="button" class="botao botao-claro" id="abrir-ajuda">Como usar</button>
+    <a id="link-offline" class="botao botao-claro" href="" download="rtkshift.html" hidden>Baixar para usar sem internet</a>
+  </div>
 </header>
+
+<dialog class="ajuda" id="ajuda" aria-labelledby="ajuda-titulo">
+  <div class="ajuda-topo">
+    <h2 id="ajuda-titulo">Como usar o RTKShift</h2>
+    <button type="button" class="fechar" id="fechar-ajuda" aria-label="Fechar">×</button>
+  </div>
+  <div class="ajuda-corpo">
+    <nav class="ajuda-indice">
+      <a href="#aj-para-que">Para que serve</a>
+      <a href="#aj-passos">Passo a passo</a>
+      <a href="#aj-entradas">Arquivos aceitos</a>
+      <a href="#aj-colunas">Papéis das colunas</a>
+      <a href="#aj-opcoes">Opções de altura</a>
+      <a href="#aj-exportar">Exportação</a>
+      <a href="#aj-avisos">Avisos</a>
+      <a href="#aj-perguntas">Perguntas frequentes</a>
+      <a href="#aj-limites">Limitações</a>
+    </nav>
+
+    <section id="aj-para-que">
+      <h3>Para que serve</h3>
+      <p>Num levantamento RTK, a base é instalada numa coordenada provisória, normalmente a posição de navegação do próprio receptor. Depois, o arquivo de rastreio da base é processado no <strong>IBGE-PPP</strong>, que devolve a coordenada correta.</p>
+      <p>O RTKShift calcula a diferença (<em>delta</em>) entre a base provisória e a base do PPP e aplica essa diferença em todos os pontos levantados. Os vetores medidos pelo RTK não mudam: o levantamento inteiro é deslocado para a posição correta.</p>
+    </section>
+
+    <section id="aj-passos">
+      <h3>Passo a passo</h3>
+      <ol>
+        <li><strong>Base corrigida.</strong> Arraste o resultado do IBGE-PPP para a área da seção 1. Os campos se preenchem sozinhos. Também dá para digitar os valores.</li>
+        <li><strong>Pontos.</strong> Arraste o arquivo exportado da coletora para a seção 2. Confira o separador, o decimal e o que é cada coluna (veja <a href="#aj-colunas">papéis das colunas</a>).</li>
+        <li><strong>Base provisória.</strong> Se a primeira linha do arquivo for a base (por exemplo, com o código <code>set_base</code>), ela é usada automaticamente. Se não for, desmarque a opção e digite a coordenada que a base usou em campo.</li>
+        <li><strong>Opções.</strong> Escolha a altura de saída e o tipo de conversão (seção 3).</li>
+        <li><strong>Resultado.</strong> Confira os deltas e os avisos, ajuste o formato na caixa <em>Exportar</em> e baixe o arquivo corrigido e o relatório.</li>
+      </ol>
+      <p class="nota">Os arquivos são processados apenas neste navegador. Nada é enviado para a internet.</p>
+    </section>
+
+    <section id="aj-entradas">
+      <h3>Arquivos aceitos</h3>
+      <h4>Resultado do IBGE-PPP (seção 1)</h4>
+      <ul>
+        <li><strong>.zip completo</strong>, como o IBGE envia por e-mail: é a opção mais prática.</li>
+        <li><strong>.txt de resumo</strong> que vem dentro do zip (ex.: <code>BASE.26o.txt</code>).</li>
+        <li><strong>Relatório .pdf</strong>.</li>
+      </ul>
+      <p>É usada a coordenada <strong>SIRGAS2000, época 2000,4</strong>, que o relatório indica como “a que deve ser usada”.</p>
+      <h4>Pontos do levantamento (seção 2)</h4>
+      <ul>
+        <li>Texto (<code>.csv</code>, <code>.txt</code>) separado por <strong>vírgula, ponto e vírgula, tabulação ou espaços</strong>, com ou sem cabeçalho.</li>
+        <li>Decimal com <strong>ponto</strong> (<code>1234.567</code>) ou <strong>vírgula</strong> (<code>1234,567</code>).</li>
+        <li>Coordenadas em <strong>UTM</strong> (Norte, Leste) e altura elipsoidal.</li>
+        <li>Latitude/longitude, se houver, em formatos como <code>-25:30:15.12345</code>, <code>-25 30 15,123</code> ou <code>025°30′15.12345″S</code>.</li>
+      </ul>
+    </section>
+
+    <section id="aj-colunas">
+      <h3>Papéis das colunas</h3>
+      <p>Na tabela da seção 2, cada coluna recebe um papel. O app sugere os papéis, e você pode trocar.</p>
+      <dl>
+        <dt>Nome, Código</dt><dd>Identificação do ponto. Saem iguais.</dd>
+        <dt>Norte, Leste, Altura</dt><dd>Coordenadas que serão corrigidas. Obrigatórias.</dd>
+        <dt>Latitude, Longitude</dt><dd>A lat/lon de entrada não é usada. Se você exportar lat/lon, ela é <strong>recalculada</strong> a partir do N/E corrigido.</dd>
+        <dt>Status da solução</dt><dd>Coluna com FIX, FLOAT, Fixo, Flutuante… O app avisa quais pontos não estão FIX.</dd>
+        <dt>Atributo (copiar)</dt><dd>Sai igual no arquivo corrigido. Use para precisões, PDOP, data e hora etc.</dd>
+        <dt>Descartar</dt><dd>Não vai para o arquivo corrigido.</dd>
+      </dl>
+    </section>
+
+    <section id="aj-opcoes">
+      <h3>Opções de altura</h3>
+      <ul>
+        <li><strong>Altitude normal (ou ortométrica)</strong>: a altura “do mapa”, que o PPP informa junto com o modelo usado (hgeoHNOR ou MAPGEO2015).</li>
+        <li><strong>Altura elipsoidal</strong>: a altura geométrica, medida a partir do elipsoide.</li>
+      </ul>
+      <p>Para a altitude normal há duas formas de conversão:</p>
+      <ul>
+        <li><strong>Mesmo fator da base para todos os pontos</strong> (padrão): usa a diferença entre as duas alturas no ponto da base.</li>
+        <li><strong>Ponto a ponto, pela grade</strong>: usa a grade hgeoHNOR do IBGE para ajustar a variação dessa diferença dentro da área. A altitude da base continua sendo a do relatório. Em áreas de algumas centenas de metros, a diferença costuma ser de poucos milímetros; em áreas maiores, pode chegar a centímetros.</li>
+      </ul>
+    </section>
+
+    <section id="aj-exportar">
+      <h3>Exportação</h3>
+      <p>O arquivo corrigido leva <strong>só valores calculados</strong>: nome, Norte, Leste e altura, com 3 casas decimais (milímetro). Como opções:</p>
+      <ul>
+        <li><strong>Código</strong>, <strong>latitude/longitude recalculadas</strong> (no formato da entrada ou em graus decimais) e a <strong>outra altura</strong>.</li>
+        <li><strong>Base corrigida</strong> como primeira linha.</li>
+        <li>Ordem <strong>Norte, Leste</strong> ou <strong>Leste, Norte</strong>; separador; decimal com ponto ou vírgula; cabeçalho.</li>
+        <li>As colunas marcadas como <em>Atributo</em> ou <em>Status</em> vão no fim da linha.</li>
+      </ul>
+      <p>A prévia mostra as primeiras linhas exatamente como serão gravadas. O <strong>relatório (.txt)</strong> registra a base, os deltas, as opções e os avisos.</p>
+    </section>
+
+    <section id="aj-avisos">
+      <h3>Avisos</h3>
+      <dl>
+        <dt>Pontos em outro fuso UTM</dt><dd>A coletora gravou os pontos num fuso diferente do fuso da base no PPP (comum perto da divisa entre fusos). O app calcula no fuso dos pontos e entrega o resultado no fuso da base, que é o correto. Na exportação, dá para manter o fuso dos pontos. Se a detecção errar, use “alterar”.</dd>
+        <dt>Pontos sem solução FIX</dt><dd>Pontos em FLOAT ou autônomo têm precisão menor. A correção é aplicada, mas vale avaliar se esses pontos servem para o trabalho.</dd>
+        <dt>A base aparece mais de uma vez</dt><dd>O arquivo tem a base repetida (por exemplo, no começo e no fim). Todas as linhas são tratadas como base, e ela sai uma vez só.</dd>
+        <dt>Deslocamento horizontal da base é grande</dt><dd>A base provisória está a mais de 10 m da base do PPP. Confira se o relatório é da mesma base e do mesmo dia.</dd>
+        <dt>Erro estimado por aplicar o delta em UTM</dt><dd>O delta é somado em UTM. Com deslocamentos grandes e pontos longe da base, isso gera um pequeno erro, mostrado quando passa de 1 mm.</dd>
+        <dt>Pontos a mais de 50 km da base</dt><dd>Distância incomum para RTK. Confira o fuso e as coordenadas.</dd>
+        <dt>Linhas sem coordenadas válidas</dt><dd>Linhas em que Norte, Leste ou altura não são números. Elas não vão para o arquivo corrigido.</dd>
+        <dt>Modelo do PPP diferente da grade</dt><dd>No ponto a ponto, a grade escolhida não é a do modelo informado no relatório. Escolha a grade correspondente (2020 ou 2025).</dd>
+      </dl>
+    </section>
+
+    <section id="aj-perguntas">
+      <h3>Perguntas frequentes</h3>
+      <dl>
+        <dt>O meu delta deu um pouco diferente do de um colega. Por quê?</dt><dd>Quase sempre é o arredondamento da base provisória: um arquivo exportado com 3 casas e outro com 4 dão diferenças de décimos de milímetro. O mais preciso é o que tem mais casas.</dd>
+        <dt>Processei a mesma base duas vezes no PPP e a altura mudou.</dt><dd>O IBGE pode usar órbitas e modelos de altura diferentes em cada processamento (por exemplo, hgeoHNOR2020 e hgeoHNOR2025). O app usa o relatório que você carregar e mostra o modelo.</dd>
+        <dt>Altitudes acima de 1000 m aparecem como “1.234,56” no relatório. Tem problema?</dt><dd>Não. O ponto de milhar é reconhecido.</dd>
+        <dt>Posso usar sem internet?</dt><dd>Sim. Use “Baixar para usar sem internet” e abra o arquivo baixado no navegador. Quando houver versão nova, baixe de novo.</dd>
+        <dt>Os meus arquivos ficam guardados em algum lugar?</dt><dd>Não. Tudo é processado no seu navegador, e nada é enviado nem armazenado.</dd>
+      </dl>
+    </section>
+
+    <section id="aj-limites">
+      <h3>Limitações</h3>
+      <ul>
+        <li>Coordenadas em <strong>SIRGAS2000</strong>, projeção <strong>UTM</strong>.</li>
+        <li><strong>Uma base por arquivo.</strong></li>
+        <li>Conversão ponto a ponto apenas para os modelos <strong>hgeoHNOR2020 e hgeoHNOR2025 (Imbituba)</strong>. Para MAPGEO2015 e Santana, use o fator da base.</li>
+      </ul>
+    </section>
+  </div>
+</dialog>
 
 <main>
   <!-- 1. Base corrigida -->
@@ -137,7 +268,7 @@
 </main>
 
 <footer class="rodape">
-  <p>© 2026 Paulo Hajime Gabasa Arimori · Uso sob a licença <a href="https://polyformproject.org/licenses/shield/1.0.0" target="_blank" rel="noopener">PolyForm Shield 1.0.0</a> · Versão @@VERSAO@@</p>
+  <p>© 2026 Paulo Hajime Gabasa Arimori · Uso sob a licença <a href="https://polyformproject.org/licenses/shield/1.0.0" target="_blank" rel="noopener">PolyForm Shield 1.0.0</a> · Versão @@VERSAO@@ · <a href="https://github.com/paulohajime-boop/rtkshift" target="_blank" rel="noopener">Código-fonte e método (GitHub)</a></p>
   <p>Grades de conversão de altitude: modelos hgeoHNOR2020 e hgeoHNOR2025 do <a href="https://www.ibge.gov.br/geociencias/informacoes-sobre-posicionamento-geodesico/servicos-para-posicionamento-geodesico.html" target="_blank" rel="noopener">IBGE</a>. Os arquivos carregados são processados apenas neste navegador e não são enviados a nenhum servidor.</p>
 </footer>
 
