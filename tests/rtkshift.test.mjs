@@ -468,3 +468,84 @@ test('zip: os arquivos voltam byte a byte pelo leitor do app', async () => {
   assert.equal(new TextDecoder().decode(await lista[0].ler()), a);
   assert.equal(new TextDecoder().decode(await lista[1].ler()), b);
 });
+
+// ---------------- Shapefile ----------------
+const PONTOS_SHP = ['nome,codigo,n,e,h,status,precisão horizontal,precisão vertical',
+  'B1,set_base,7500010.000,300020.000,800.000,FIXED,0.000,0.000',
+  'P1,Muro ç,7500100.000,300200.000,801.000,FIXED,0.012,0.018',
+  'P2,TN,7500200.000,300300.000,802.000,FLOAT,0.210,0.330'].join('\n');
+
+function shpExemplo(op = {}) {
+  const dados = RTK.pontos.interpretar(PONTOS_SHP);
+  const papeis = ['nome', 'codigo', 'norte', 'leste', 'altura', 'status', 'atributo', 'atributo'];
+  const r = RTK.correcao.corrigir({ base: BASE_PPP, provisoria: { norte: 7500010, leste: 300020, altura: 800 }, dados, papeis,
+    linhasBase: RTK.pontos.linhasDaBase(dados, papeis, 1), tipoAltura: 'convertida', grade: null, incluirBase: true });
+  const shp = RTK.exportar.shapefile(dados, papeis, r.saida, { nome: 'teste_corrigido', mc: -51, hemisferio: 'S', z: true, atributos: true, ...op });
+  const arq = Object.fromEntries(shp.arquivos.map((a) => [a.nome.split('.').pop(), a.conteudo]));
+  return { r, shp, arq, pontos: r.saida.filter((s) => s.corrigido) };
+}
+
+test('shapefile: .shp e .shx PointZ conforme a especificação', () => {
+  const { arq, pontos } = shpExemplo();
+  const shp = new DataView(arq.shp.buffer), shx = new DataView(arq.shx.buffer);
+  assert.equal(shp.getInt32(0, false), 9994);
+  assert.equal(shp.getInt32(24, false) * 2, arq.shp.length);
+  assert.equal(shx.getInt32(24, false) * 2, arq.shx.length);
+  assert.equal(shp.getInt32(28, true), 1000);
+  assert.equal(shp.getInt32(32, true), 11);
+  assert.equal(arq.shp.length, 100 + pontos.length * 44);
+  perto(shp.getFloat64(36, true), Math.min(...pontos.map((s) => s.leste)), 1e-9, 'xmin');
+  perto(shp.getFloat64(60, true), Math.max(...pontos.map((s) => s.norte)), 1e-9, 'ymax');
+  pontos.forEach((s, k) => {
+    const off = shx.getInt32(100 + 8 * k, false) * 2;
+    assert.equal(shp.getInt32(off, false), k + 1);
+    assert.equal(shp.getInt32(off + 4, false), 18);
+    assert.equal(shp.getInt32(off + 8, true), 11);
+    assert.equal(shp.getFloat64(off + 12, true), s.leste);
+    assert.equal(shp.getFloat64(off + 20, true), s.norte);
+    assert.equal(shp.getFloat64(off + 28, true), s.altura);
+  });
+});
+
+test('shapefile: ponto 2D quando a altura fica só na tabela', () => {
+  const { arq, pontos } = shpExemplo({ z: false });
+  const shp = new DataView(arq.shp.buffer);
+  assert.equal(shp.getInt32(32, true), 1);
+  assert.equal(arq.shp.length, 100 + pontos.length * 28);
+});
+
+test('shapefile: tabela .dbf com nomes de até 10 letras e acentos em UTF-8', () => {
+  const { arq, pontos } = shpExemplo();
+  const dbf = new DataView(arq.dbf.buffer);
+  assert.equal(arq.dbf[0], 0x03);
+  assert.equal(dbf.getUint32(4, true), pontos.length);
+  const tamCab = dbf.getUint16(8, true), tamReg = dbf.getUint16(10, true);
+  const n = (tamCab - 33) / 32;
+  const campos = [...Array(n).keys()].map((k) => {
+    const p = 32 + 32 * k;
+    return { nome: new TextDecoder().decode(arq.dbf.subarray(p, p + 11)).replace(/\0+$/, ''), tipo: String.fromCharCode(arq.dbf[p + 11]), largura: arq.dbf[p + 16] };
+  });
+  assert.deepEqual(campos.map((c) => c.nome), ['NOME', 'CODIGO', 'TIPO', 'E', 'N', 'H', 'STATUS', 'PRECISAO_H', 'PRECISAO_V']);
+  assert.equal(arq.dbf[tamCab - 1], 0x0d);
+  assert.equal(arq.dbf[arq.dbf.length - 1], 0x1a);
+  assert.equal(arq.dbf.length, tamCab + tamReg * pontos.length + 1);
+  // Segundo registro (P1): código com acento em UTF-8 e altura com 3 casas.
+  const reg = arq.dbf.subarray(tamCab + tamReg, tamCab + 2 * tamReg);
+  let p = 1; const val = {};
+  for (const c of campos) { val[c.nome] = new TextDecoder().decode(reg.subarray(p, p + c.largura)).trim(); p += c.largura; }
+  assert.equal(val.CODIGO, 'Muro ç');
+  assert.equal(val.TIPO, 'PONTO');
+  assert.equal(val.H, pontos[1].altura.toFixed(3));
+  assert.equal(val.PRECISAO_H, '0.012');
+  assert.equal(arq.cpg, 'UTF-8');
+});
+
+test('shapefile: .prj SIRGAS 2000 / UTM no fuso de saída', () => {
+  assert.match(RTK.exportar.prjSirgasUtm(-51, 'S'), /^PROJCS\["SIRGAS_2000_UTM_Zone_22S".*"False_Northing",10000000\.0\].*"Central_Meridian",-51\.0\]/);
+  assert.match(RTK.exportar.prjSirgasUtm(-45, 'S'), /Zone_23S/);
+  assert.match(RTK.exportar.prjSirgasUtm(-63, 'N'), /Zone_20N.*"False_Northing",0\.0\]/);
+  const usados = new Set();
+  assert.equal(RTK.exportar.nomeColunaDbf('Ângulo horizontal', usados), 'ANGULO_HOR');
+  assert.equal(RTK.exportar.nomeColunaDbf('Ângulo horizontal', usados), 'ANGULO_HO2');
+  assert.equal(RTK.exportar.nomeColunaDbf('3D', usados), 'C3D');
+});

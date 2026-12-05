@@ -102,7 +102,7 @@
 
     <section id="aj-exportar">
       <h3>Exportação</h3>
-      <p>A caixa <em>Exportar</em> tem uma aba para cada formato. Funcionam as abas <strong>Formato de texto</strong>, <strong>Google Earth</strong> e <strong>AutoCAD</strong>; QGIS / ArcGIS aparece como “em breve”.</p>
+      <p>A caixa <em>Exportar</em> tem uma aba para cada formato. As abas são <strong>Formato de texto</strong>, <strong>Google Earth</strong>, <strong>QGIS / ArcGIS</strong> e <strong>AutoCAD</strong>.</p>
       <p>O arquivo corrigido leva <strong>só valores calculados</strong>: nome, Norte, Leste e altura, com 3 casas decimais (milímetro). Na aba <strong>Formato de texto</strong>, clique no botão da opção desejada:</p>
       <ul>
         <li><strong>Extensão</strong>: .txt ou .csv. Já vem com a extensão do arquivo de entrada.</li>
@@ -117,6 +117,14 @@
         <li><strong>Incluir</strong>: a <strong>base corrigida</strong> (triângulo vermelho), o <strong>nome</strong> de cada ponto no mapa, uma <strong>pasta por código</strong> e, no balão que abre ao clicar no ponto, o código, N, E, a altura e as colunas de atributo ou status.</li>
         <li>Latitude e longitude são recalculadas do UTM corrigido. O Google Earth usa o WGS84; a diferença para o SIRGAS 2000 é de poucos centímetros e não aparece no mapa.</li>
       </ul>
+      <h4>QGIS / ArcGIS (Shapefile)</h4>
+      <ul>
+        <li>Baixa um <strong>zip</strong> (<code>&lt;nome do arquivo de entrada&gt;_shapefile.zip</code>) com os arquivos do shapefile: <code>.shp</code> (os pontos), <code>.shx</code> (índice), <code>.dbf</code> (tabela de atributos), <code>.prj</code> (sistema de coordenadas) e <code>.cpg</code> (codificação dos acentos). O QGIS abre o zip direto; no ArcGIS, descompacte antes.</li>
+        <li><strong>Altura</strong>: “No ponto (Z) e na tabela” grava o ponto com cota; “Só na tabela” grava o ponto sem cota, para programas que não leem pontos 3D. Nos dois casos a altura vai na coluna <code>H</code>.</li>
+        <li><strong>Tabela</strong>: <code>NOME</code>, <code>CODIGO</code>, <code>TIPO</code> (BASE ou PONTO), <code>E</code>, <code>N</code>, <code>H</code> e, se marcado, as colunas de atributo e status. O formato só aceita nomes de coluna com até 10 letras: os nomes são encurtados e perdem os acentos (ex.: “Precisão horizontal” vira <code>PRECISAO_H</code>).</li>
+        <li><strong>Sistema</strong>: SIRGAS 2000 / UTM, no fuso de saída (o da base ou, se marcado, o fuso dos pontos).</li>
+        <li>A prévia mostra a tabela de atributos, como o QGIS mostra.</li>
+      </ul>
       <h4>AutoCAD (.scr)</h4>
       <ul>
         <li>Baixa um <strong>zip</strong> (<code>&lt;nome do arquivo de entrada&gt;_autocad.zip</code>) com <strong>dois arquivos</strong>: <code>PONTOS_POINT.SCR</code> (um ponto com cota para cada ponto: <code>point E,N,h</code>) e <code>PONTOS_TEXTO.SCR</code> (o rótulo escrito em cima de cada ponto: <code>text E,N,h 1 0 TN</code>).</li>
@@ -125,7 +133,7 @@
         <li>No AutoCAD, digite <code>SCRIPT</code>, escolha <code>PONTOS_POINT.SCR</code> e depois repita com <code>PONTOS_TEXTO.SCR</code>. A altura do texto só vale se o estilo de texto atual do desenho estiver com altura 0 (o padrão).</li>
         <li>Na prévia, os botões <strong>Pontos</strong> e <strong>Textos</strong> trocam o arquivo mostrado. Descompacte o zip antes de usar os scripts no AutoCAD.</li>
       </ul>
-      <p>A prévia mostra o nome do arquivo e as <strong>6 primeiras linhas</strong> (no Google Earth, os 6 primeiros pontos) exatamente como serão gravadas; o arquivo baixado leva todos os pontos. Cada aba tem a sua caixa “Base corrigida”. O link <strong>Baixar relatório (.txt)</strong> grava a base, os deltas, as opções e os avisos.</p>
+      <p>A prévia mostra o nome do arquivo e as <strong>6 primeiras linhas</strong> (no Google Earth e no Shapefile, os 6 primeiros pontos) exatamente como serão gravadas; o arquivo baixado leva todos os pontos. Cada aba tem a sua caixa “Base corrigida”. O link <strong>Baixar relatório (.txt)</strong> grava a base, os deltas, as opções e os avisos.</p>
     </section>
 
     <section id="aj-avisos">
@@ -251,7 +259,7 @@
         <div class="abas" role="tablist" aria-label="Formato do arquivo">
           <button type="button" class="aba ativa" role="tab" aria-selected="true" aria-controls="painel-txt" data-formato="txt">Formato de texto<small>(.txt / .csv)</small></button>
           <button type="button" class="aba" role="tab" aria-selected="false" aria-controls="painel-kml" data-formato="kml">Google Earth<small>KML (.kml)</small></button>
-          <button type="button" class="aba" role="tab" aria-selected="false" disabled title="Em breve">QGIS / ArcGIS<small>Shapefile (.zip) · em breve</small></button>
+          <button type="button" class="aba" role="tab" aria-selected="false" aria-controls="painel-shp" data-formato="shp">QGIS / ArcGIS<small>Shapefile (.zip)</small></button>
           <button type="button" class="aba" role="tab" aria-selected="false" aria-controls="painel-scr" data-formato="scr">AutoCAD<small>script de pontos (.scr)</small></button>
         </div>
         <!-- Cada <select> escondido guarda o valor; os botões de escolha são desenhados a partir dele (app.js). -->
@@ -304,6 +312,20 @@
           </div>
           <p class="dica" id="dica-kml">Latitude e longitude recalculadas do UTM corrigido. “Colado no terreno” encaixa os pontos no relevo do Google Earth.</p>
         </div>
+        <div class="painel-formato" id="painel-shp" role="tabpanel" hidden>
+          <div class="exportar-linha">
+            <div class="campo-escolha"><span>Altura</span><select id="shp-altura" hidden>
+              <option value="z">No ponto (Z) e na tabela</option>
+              <option value="tabela">Só na tabela</option>
+            </select></div>
+          </div>
+          <div class="exportar-linha caixas">
+            <span class="rotulo-grupo">Incluir</span>
+            <label class="caixa"><input type="checkbox" id="shp-base" checked> Base corrigida</label>
+            <label class="caixa"><input type="checkbox" id="shp-atributos" checked> Colunas de atributo e status</label>
+          </div>
+          <p class="dica" id="dica-shp">Um zip com .shp, .shx, .dbf, .prj e .cpg, em SIRGAS 2000 / UTM. Nomes de coluna com até 10 letras (limite do formato).</p>
+        </div>
         <div class="painel-formato" id="painel-scr" role="tabpanel" hidden>
           <div class="exportar-linha">
             <div class="campo-escolha"><span>Rótulo dos pontos</span><select id="scr-rotulo" hidden>
@@ -323,11 +345,13 @@
           <p class="dica">No AutoCAD, rode o comando <strong>SCRIPT</strong> e escolha <strong>PONTOS_POINT.SCR</strong> e depois <strong>PONTOS_TEXTO.SCR</strong>. Coordenadas em Leste, Norte, altura.</p>
         </div>
         <div class="previa-cab"><span class="dica">Prévia de <strong id="previa-nome"></strong></span><span class="dica" id="previa-contagem"></span>
+          <div class="ext-zip" id="shp-extensoes" hidden><span>.shp</span><span>.shx</span><span>.dbf</span><span>.prj</span><span>.cpg</span></div>
           <div class="chips" id="scr-arquivos" role="tablist" aria-label="Arquivo mostrado na prévia" hidden>
             <button type="button" class="chip ativa" data-arquivo="pontos" aria-selected="true">Pontos</button>
             <button type="button" class="chip" data-arquivo="textos" aria-selected="false">Textos</button>
           </div></div>
         <pre class="previa-saida" id="previa-saida"></pre>
+        <div class="previa-saida previa-tabela" id="previa-tabela" hidden></div>
       </fieldset>
 
       <div class="acoes">

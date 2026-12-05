@@ -159,6 +159,8 @@
     $('kml-pastas').disabled = !temCodigo;
     $('scr-rotulo').querySelector('option[value=codigo]').disabled = !temCodigo;
     if (novoArquivo || !temCodigo) $('scr-rotulo').value = temCodigo ? 'codigo' : 'nome';
+    const temAtributos = p.some((x) => x === 'atributo' || x === 'status');
+    $('shp-atributos').disabled = !temAtributos;
     if (novoArquivo) {
       const iN = p.indexOf('norte'), iE = p.indexOf('leste');
       $('exp-ordem').value = iE >= 0 && iN >= 0 && iE < iN ? 'EN' : 'NE';
@@ -190,7 +192,7 @@
   // ---------- botões de escolha ----------
   // Cada <select> escondido continua guardando o valor (e as opções desativadas);
   // os botões só o mostram e o alteram.
-  const ESCOLHAS = ['exp-extensao', 'exp-ordem', 'exp-separador', 'exp-decimal', 'exp-formato-geo', 'kml-altura', 'scr-rotulo', 'scr-altura-texto'];
+  const ESCOLHAS = ['exp-extensao', 'exp-ordem', 'exp-separador', 'exp-decimal', 'exp-formato-geo', 'kml-altura', 'scr-rotulo', 'scr-altura-texto', 'shp-altura'];
 
   function prepararEscolhas() {
     for (const id of ESCOLHAS) {
@@ -487,8 +489,25 @@
     });
   }
 
-  /** Arquivo da aba ativa: nome, conteúdo, tipo e texto do botão (o AutoCAD tem dois arquivos). */
+  function shapefileAtual(r) {
+    const saida = $('shp-base').checked ? r.saida : r.saida.filter((s) => !s.ehBase);
+    return RTK.exportar.shapefile(estado.dados, estado.papeis, saida, {
+      nome: nomeEntrada() + '_corrigido',
+      mc: r.fusos.saida,
+      hemisferio: r.opcoes.base.hemisferio,
+      z: $('shp-altura').value === 'z',
+      atributos: $('shp-atributos').checked && !$('shp-atributos').disabled,
+      casas: 3,
+    });
+  }
+
+  /** Arquivo da aba ativa: nome, conteúdo, tipo e texto do botão (AutoCAD e Shapefile saem em zip). */
   function arquivoAtual(r) {
+    if (estado.aba === 'shp') {
+      const shp = shapefileAtual(r);
+      return { nome: nomeEntrada() + '_shapefile.zip', tabela: shp.tabela, botao: 'Baixar shapefile (.zip)',
+        arquivos: shp.arquivos, nomeZip: nomeEntrada() + '_shapefile.zip' };
+    }
     if (estado.aba === 'scr') {
       const scr = scriptsAutocad(r);
       const arquivos = Object.entries(NOMES_SCR).map(([k, nome]) => ({ nome, conteudo: scr[k] }));
@@ -505,12 +524,27 @@
   /** Prévia da exportação: só as primeiras linhas (ou pontos) de exemplo. */
   function desenharPreviaSaida(r) {
     const arq = arquivoAtual(r);
-    const linhas = arq.conteudo.split(/\r?\n/);
+    const linhas = (arq.conteudo ?? "").split(/\r?\n/);
     if (linhas[linhas.length - 1] === '') linhas.pop();
     const de = (mostrados, total, nome) => (total > mostrados ? `${mostrados} de ${total} ${nome}` : `${total} ${total === 1 ? nome.replace(/s$/, '') : nome}`);
     let texto, contagem = '';
-    $('previa-contagem').hidden = estado.aba === 'scr';
+    $('previa-contagem').hidden = estado.aba === 'scr' || estado.aba === 'shp';
     $('scr-arquivos').hidden = estado.aba !== 'scr';
+    $('shp-extensoes').hidden = estado.aba !== 'shp';
+    $('previa-saida').hidden = estado.aba === 'shp';
+    $('previa-tabela').hidden = estado.aba !== 'shp';
+    if (estado.aba === 'shp') {
+      // Prévia: a tabela de atributos, como o QGIS mostra.
+      const { colunas, linhas } = arq.tabela;
+      const mostradas = linhas.slice(0, LIMITE_EXEMPLO);
+      $('previa-tabela').innerHTML = '<table><thead><tr>' +
+        colunas.map((c) => `<th${c.numero ? ' class="num-col"' : ''}>${escapar(c.nome)}</th>`).join('') + '</tr></thead><tbody>' +
+        mostradas.map((l) => '<tr>' + l.map((v, k) => `<td${colunas[k].numero ? ' class="num-col"' : ''}>${escapar(v)}</td>`).join('') + '</tr>').join('') +
+        '</tbody></table>';
+      $('previa-nome').textContent = `${arq.nome} · tabela de atributos (${de(mostradas.length, linhas.length, 'pontos')})`;
+      $('baixar-pontos').textContent = arq.botao;
+      return;
+    }
     if (estado.aba === 'kml') {
       // Cabeçalho do KML e os primeiros pontos completos.
       const fins = [...arq.conteudo.matchAll(/<\/Placemark>\n/g)];
@@ -636,7 +670,8 @@
       .forEach((id) => $(id).addEventListener('input', recalcular));
     ['base-fuso', 'base-hemisferio', 'op-grade', 'op-incluir-base', 'exp-extensao', 'exp-ordem', 'exp-separador',
       'exp-formato-geo', 'exp-cabecalho', 'exp-codigo', 'exp-geo', 'exp-outra-altura', 'exp-manter-fuso', 'op-fuso-pontos',
-      'kml-altura', 'kml-base', 'kml-nome', 'kml-pastas', 'kml-balao', 'scr-rotulo', 'scr-altura-texto', 'scr-base']
+      'kml-altura', 'kml-base', 'kml-nome', 'kml-pastas', 'kml-balao', 'scr-rotulo', 'scr-altura-texto', 'scr-base',
+      'shp-altura', 'shp-base', 'shp-atributos']
       .forEach((id) => $(id).addEventListener('change', recalcular));
     $('exp-decimal').addEventListener('change', () => { evitarConflitoDecimal(); recalcular(); });
     $('base-tipo').addEventListener('change', () => { atualizarRotulos(); recalcular(); });
@@ -650,7 +685,7 @@
       const r = estado.resultado;
       if (!r) return;
       const arq = arquivoAtual(r);
-      // AutoCAD: os dois scripts num zip só (um download).
+      // AutoCAD e Shapefile: vários arquivos num zip só (um download).
       if (arq.arquivos) baixar(arq.nomeZip, RTK.zip.criar(arq.arquivos), 'application/zip');
       else baixar(arq.nome, arq.conteudo, arq.tipo);
     });

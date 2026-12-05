@@ -204,6 +204,13 @@ fieldset.exportar { margin-top: 16px; gap: 16px; padding: 14px 16px 16px; }
   border: 1px solid var(--borda); border-radius: 999px; background: var(--superficie); color: var(--texto-suave);
 }
 .chip.ativa { border-color: var(--primaria); color: var(--primaria); font-weight: 600; }
+.ext-zip { display: flex; gap: 4px; }
+.ext-zip span { font: 12px ui-monospace, Consolas, monospace; border: 1px solid var(--borda); border-radius: 5px; padding: 1px 6px; color: var(--texto-suave); }
+.previa-tabela { padding: 0; white-space: normal; font-family: inherit; }
+.previa-tabela table { font-size: 12px; }
+.previa-tabela th, .previa-tabela td { padding: 1px 10px; line-height: 1.45; } /* cabeçalho + 6 linhas sem rolar */
+.previa-tabela th { position: sticky; top: 0; font: 600 12px ui-monospace, Consolas, monospace; }
+.previa-tabela th.num-col { text-align: right; }
 .previa-saida {
   margin: 0; padding: 8px 10px; height: calc(8 * 18px + 18px); overflow: auto; /* cabeçalho + 6 linhas + "…" */
   background: var(--fundo); border: 1px solid var(--borda); border-radius: 7px;
