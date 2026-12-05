@@ -12,6 +12,7 @@
     resultado: null,
     grades: {},         // grades já carregadas
     aba: 'txt',         // aba da caixa Exportar
+    arquivoScr: 'pontos', // arquivo do AutoCAD mostrado na prévia
   };
 
   const GRADES = {
@@ -26,6 +27,7 @@
     if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
     return t === '' ? NaN : Number(t);
   };
+  const LIMITE_EXEMPLO = 6; // linhas de exemplo nas tabelas e prévias
   const fmt = (v, casas = 3) => (Number.isFinite(v) ? v.toFixed(casas) : '—');
   const fmtSinal = (v, casas = 4) => (Number.isFinite(v) ? (v >= 0 ? '+' : '') + v.toFixed(casas) : '—');
   const escapar = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -155,6 +157,8 @@
     const temGeo = p.includes('latitude') && p.includes('longitude');
     $('exp-codigo').disabled = !temCodigo;
     $('kml-pastas').disabled = !temCodigo;
+    $('scr-rotulo').querySelector('option[value=codigo]').disabled = !temCodigo;
+    if (novoArquivo || !temCodigo) $('scr-rotulo').value = temCodigo ? 'codigo' : 'nome';
     if (novoArquivo) {
       const iN = p.indexOf('norte'), iE = p.indexOf('leste');
       $('exp-ordem').value = iE >= 0 && iN >= 0 && iE < iN ? 'EN' : 'NE';
@@ -186,7 +190,7 @@
   // ---------- botões de escolha ----------
   // Cada <select> escondido continua guardando o valor (e as opções desativadas);
   // os botões só o mostram e o alteram.
-  const ESCOLHAS = ['exp-extensao', 'exp-ordem', 'exp-separador', 'exp-decimal', 'exp-formato-geo', 'kml-altura'];
+  const ESCOLHAS = ['exp-extensao', 'exp-ordem', 'exp-separador', 'exp-decimal', 'exp-formato-geo', 'kml-altura', 'scr-rotulo', 'scr-altura-texto'];
 
   function prepararEscolhas() {
     for (const id of ESCOLHAS) {
@@ -247,7 +251,7 @@
     html += '</thead><tbody>';
     const bases = new Set(linhasBase());
     const inicio = d.cabecalho ? 1 : 0;
-    d.linhas.slice(inicio).filter((l) => l.length).slice(0, 8).forEach((l) => {
+    d.linhas.slice(inicio).filter((l) => l.length).slice(0, LIMITE_EXEMPLO).forEach((l) => {
       const ehBase = bases.has(d.linhas.indexOf(l));
       html += `<tr${ehBase ? ' class="linha-base"' : ''}>` +
         [...Array(d.nColunas).keys()].map((c) => `<td>${escapar(l[c])}</td>`).join('') + '</tr>';
@@ -401,7 +405,7 @@
     const d = estado.dados, p = estado.papeis;
     const iN = p.indexOf('norte'), iE = p.indexOf('leste'), iH = p.indexOf('altura');
     const iNome = p.indexOf('nome');
-    const linhas = r.saida.filter((s) => s.corrigido && !s.ehBase).slice(0, 12);
+    const linhas = r.saida.filter((s) => s.corrigido && !s.ehBase).slice(0, LIMITE_EXEMPLO);
     let html = '<thead><tr><th>Ponto</th><th>N antes</th><th>N depois</th><th>E antes</th><th>E depois</th><th>h antes</th><th>h depois</th></tr></thead><tbody>';
     for (const s of linhas) {
       const c = s.colunas;
@@ -444,10 +448,15 @@
     });
   }
 
-  function nomeSaida(ext = $('exp-extensao').value) {
+  /** Nome do arquivo de pontos, sem a extensão. */
+  function nomeEntrada() {
     const nome = estado.nomePontos || 'pontos.txt';
     const i = nome.lastIndexOf('.');
-    return (i > 0 ? nome.slice(0, i) : nome) + '_corrigido.' + ext;
+    return i > 0 ? nome.slice(0, i) : nome;
+  }
+
+  function nomeSaida(ext = $('exp-extensao').value) {
+    return nomeEntrada() + '_corrigido.' + ext;
   }
 
   function textoKml(r) {
@@ -468,8 +477,24 @@
     });
   }
 
-  /** Arquivo da aba ativa: nome, conteúdo, tipo e texto do botão. */
+  const NOMES_SCR = { pontos: 'PONTOS_POINT.SCR', textos: 'PONTOS_TEXTO.SCR' };
+  function scriptsAutocad(r) {
+    const saida = $('scr-base').checked ? r.saida : r.saida.filter((s) => !s.ehBase);
+    return RTK.exportar.scr(estado.dados, estado.papeis, saida, {
+      rotulo: $('scr-rotulo').value,
+      alturaTexto: $('scr-altura-texto').value,
+      casas: 3,
+    });
+  }
+
+  /** Arquivo da aba ativa: nome, conteúdo, tipo e texto do botão (o AutoCAD tem dois arquivos). */
   function arquivoAtual(r) {
+    if (estado.aba === 'scr') {
+      const scr = scriptsAutocad(r);
+      const arquivos = Object.entries(NOMES_SCR).map(([k, nome]) => ({ nome, conteudo: scr[k] }));
+      return { nome: NOMES_SCR[estado.arquivoScr], conteudo: scr[estado.arquivoScr], tipo: 'text/plain;charset=utf-8',
+        botao: 'Baixar zip com os 2 arquivos (.zip)', arquivos, nomeZip: nomeEntrada() + '_autocad.zip' };
+    }
     if (estado.aba === 'kml') {
       return { nome: nomeSaida('kml'), conteudo: textoKml(r), tipo: 'application/vnd.google-earth.kml+xml', botao: 'Baixar KML (.kml)' };
     }
@@ -477,27 +502,45 @@
     return { nome: nomeSaida(ext), conteudo: textoSaida(r), tipo: 'text/plain;charset=utf-8', botao: `Baixar arquivo de texto (.${ext})` };
   }
 
-  const LIMITE_PREVIA = 200;
+  /** Prévia da exportação: só as primeiras linhas (ou pontos) de exemplo. */
   function desenharPreviaSaida(r) {
     const arq = arquivoAtual(r);
     const linhas = arq.conteudo.split(/\r?\n/);
     if (linhas[linhas.length - 1] === '') linhas.pop();
-    let contagem;
+    const de = (mostrados, total, nome) => (total > mostrados ? `${mostrados} de ${total} ${nome}` : `${total} ${total === 1 ? nome.replace(/s$/, '') : nome}`);
+    let texto, contagem = '';
+    $('previa-contagem').hidden = estado.aba === 'scr';
+    $('scr-arquivos').hidden = estado.aba !== 'scr';
     if (estado.aba === 'kml') {
-      const n = (arq.conteudo.match(/<Placemark>/g) || []).length;
-      contagem = `${n} ${n === 1 ? 'ponto' : 'pontos'}`;
+      // Cabeçalho do KML e os primeiros pontos completos.
+      const fins = [...arq.conteudo.matchAll(/<\/Placemark>\n/g)];
+      const corte = fins.length > LIMITE_EXEMPLO ? fins[LIMITE_EXEMPLO - 1].index + fins[LIMITE_EXEMPLO - 1][0].length : arq.conteudo.length;
+      texto = arq.conteudo.slice(0, corte).replace(/\n$/, '') + (corte < arq.conteudo.length ? '\n…' : '');
+      contagem = de(Math.min(LIMITE_EXEMPLO, fins.length), fins.length, 'pontos');
     } else {
-      const nDados = linhas.length - ($('exp-cabecalho').checked ? 1 : 0);
-      contagem = linhas.length > LIMITE_PREVIA ? `primeiras ${LIMITE_PREVIA} de ${nDados} linhas` : `${nDados} ${nDados === 1 ? 'linha' : 'linhas'}`;
+      const cab = estado.aba === 'txt' && $('exp-cabecalho').checked ? 1 : 0;
+      const nDados = linhas.length - cab;
+      texto = linhas.slice(0, cab + LIMITE_EXEMPLO).join('\n') + (nDados > LIMITE_EXEMPLO ? '\n…' : '');
+      if (estado.aba === 'txt') contagem = de(Math.min(LIMITE_EXEMPLO, nDados), nDados, 'linhas');
+      else {
+        $('scr-arquivos').querySelectorAll('.chip').forEach((c) => {
+          const ativa = c.dataset.arquivo === estado.arquivoScr;
+          c.classList.toggle('ativa', ativa);
+          c.setAttribute('aria-selected', String(ativa));
+        });
+      }
     }
-    const limite = estado.aba === 'kml' ? LIMITE_PREVIA * 4 : LIMITE_PREVIA;
-    $('previa-saida').textContent = linhas.slice(0, limite).join('\n') + (linhas.length > limite ? '\n…' : '');
+    $('previa-saida').textContent = texto;
     $('previa-nome').textContent = arq.nome;
     $('previa-contagem').textContent = contagem;
     $('baixar-pontos').textContent = arq.botao;
   }
 
   function prepararAbas() {
+    $('scr-arquivos').querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => {
+      estado.arquivoScr = c.dataset.arquivo;
+      if (estado.resultado) desenharPreviaSaida(estado.resultado);
+    }));
     document.querySelectorAll('.aba[data-formato]').forEach((aba) => aba.addEventListener('click', () => {
       if (aba.disabled || estado.aba === aba.dataset.formato) return;
       estado.aba = aba.dataset.formato;
@@ -593,7 +636,7 @@
       .forEach((id) => $(id).addEventListener('input', recalcular));
     ['base-fuso', 'base-hemisferio', 'op-grade', 'op-incluir-base', 'exp-extensao', 'exp-ordem', 'exp-separador',
       'exp-formato-geo', 'exp-cabecalho', 'exp-codigo', 'exp-geo', 'exp-outra-altura', 'exp-manter-fuso', 'op-fuso-pontos',
-      'kml-altura', 'kml-base', 'kml-nome', 'kml-pastas', 'kml-balao']
+      'kml-altura', 'kml-base', 'kml-nome', 'kml-pastas', 'kml-balao', 'scr-rotulo', 'scr-altura-texto', 'scr-base']
       .forEach((id) => $(id).addEventListener('change', recalcular));
     $('exp-decimal').addEventListener('change', () => { evitarConflitoDecimal(); recalcular(); });
     $('base-tipo').addEventListener('change', () => { atualizarRotulos(); recalcular(); });
@@ -607,7 +650,9 @@
       const r = estado.resultado;
       if (!r) return;
       const arq = arquivoAtual(r);
-      baixar(arq.nome, arq.conteudo, arq.tipo);
+      // AutoCAD: os dois scripts num zip só (um download).
+      if (arq.arquivos) baixar(arq.nomeZip, RTK.zip.criar(arq.arquivos), 'application/zip');
+      else baixar(arq.nome, arq.conteudo, arq.tipo);
     });
     $('baixar-relatorio').addEventListener('click', () => {
       const r = estado.resultado;

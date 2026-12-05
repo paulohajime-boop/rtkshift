@@ -1,4 +1,4 @@
-// Leitura de .zip e extração simples de texto de .pdf, sem bibliotecas externas.
+// Leitura e criação de .zip e extração simples de texto de .pdf, sem bibliotecas externas.
 (function (RTK) {
   'use strict';
 
@@ -93,6 +93,79 @@
     return linhas;
   }
 
-  RTK.zip = { listar };
+  // Tabela do CRC-32 (o mesmo polinômio do zip).
+  let tabelaCrc = null;
+  function crc32(bytes) {
+    if (!tabelaCrc) {
+      tabelaCrc = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+        tabelaCrc[n] = c >>> 0;
+      }
+    }
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) c = tabelaCrc[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  /**
+   * Monta um .zip sem compressão ("stored"): os arquivos ficam byte a byte como foram passados.
+   * arquivos: [{ nome, conteudo }], com conteudo em texto (gravado em UTF-8) ou Uint8Array.
+   * data: momento gravado nos arquivos (padrão: agora).
+   */
+  function criar(arquivos, data = new Date()) {
+    const utf8 = new TextEncoder();
+    const hora = (data.getHours() << 11) | (data.getMinutes() << 5) | (data.getSeconds() >> 1);
+    const dia = (Math.max(0, data.getFullYear() - 1980) << 9) | ((data.getMonth() + 1) << 5) | data.getDate();
+    const locais = [], centrais = [];
+    let deslocamento = 0;
+    for (const a of arquivos) {
+      const nome = utf8.encode(a.nome);
+      const dados = typeof a.conteudo === 'string' ? utf8.encode(a.conteudo) : a.conteudo;
+      const crc = crc32(dados);
+      const cab = new DataView(new ArrayBuffer(30));
+      cab.setUint32(0, 0x04034b50, true);
+      cab.setUint16(4, 20, true);            // versão necessária
+      cab.setUint16(6, 0x0800, true);        // nomes em UTF-8
+      cab.setUint16(8, 0, true);             // sem compressão
+      cab.setUint16(10, hora, true);
+      cab.setUint16(12, dia, true);
+      cab.setUint32(14, crc, true);
+      cab.setUint32(18, dados.length, true);
+      cab.setUint32(22, dados.length, true);
+      cab.setUint16(26, nome.length, true);
+      locais.push(new Uint8Array(cab.buffer), nome, dados);
+      const cen = new DataView(new ArrayBuffer(46));
+      cen.setUint32(0, 0x02014b50, true);
+      cen.setUint16(4, 20, true);
+      cen.setUint16(6, 20, true);
+      cen.setUint16(8, 0x0800, true);
+      cen.setUint16(10, 0, true);
+      cen.setUint16(12, hora, true);
+      cen.setUint16(14, dia, true);
+      cen.setUint32(16, crc, true);
+      cen.setUint32(20, dados.length, true);
+      cen.setUint32(24, dados.length, true);
+      cen.setUint16(28, nome.length, true);
+      cen.setUint32(42, deslocamento, true);
+      centrais.push(new Uint8Array(cen.buffer), nome);
+      deslocamento += 30 + nome.length + dados.length;
+    }
+    const tamanhoCentral = centrais.reduce((t, b) => t + b.length, 0);
+    const fim = new DataView(new ArrayBuffer(22));
+    fim.setUint32(0, 0x06054b50, true);
+    fim.setUint16(8, arquivos.length, true);
+    fim.setUint16(10, arquivos.length, true);
+    fim.setUint32(12, tamanhoCentral, true);
+    fim.setUint32(16, deslocamento, true);
+    const partes = [...locais, ...centrais, new Uint8Array(fim.buffer)];
+    const saida = new Uint8Array(partes.reduce((t, b) => t + b.length, 0));
+    let p = 0;
+    for (const b of partes) { saida.set(b, p); p += b.length; }
+    return saida;
+  }
+
+  RTK.zip = { listar, criar, crc32 };
   RTK.pdf = { extrairTexto };
 })(globalThis.RTK || (globalThis.RTK = {}));

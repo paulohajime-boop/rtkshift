@@ -102,7 +102,7 @@
 
     <section id="aj-exportar">
       <h3>Exportação</h3>
-      <p>A caixa <em>Exportar</em> tem uma aba para cada formato. Funcionam as abas <strong>Formato de texto</strong> e <strong>Google Earth</strong>; QGIS / ArcGIS e AutoCAD aparecem como “em breve”.</p>
+      <p>A caixa <em>Exportar</em> tem uma aba para cada formato. Funcionam as abas <strong>Formato de texto</strong>, <strong>Google Earth</strong> e <strong>AutoCAD</strong>; QGIS / ArcGIS aparece como “em breve”.</p>
       <p>O arquivo corrigido leva <strong>só valores calculados</strong>: nome, Norte, Leste e altura, com 3 casas decimais (milímetro). Na aba <strong>Formato de texto</strong>, clique no botão da opção desejada:</p>
       <ul>
         <li><strong>Extensão</strong>: .txt ou .csv. Já vem com a extensão do arquivo de entrada.</li>
@@ -117,7 +117,15 @@
         <li><strong>Incluir</strong>: a <strong>base corrigida</strong> (triângulo vermelho), o <strong>nome</strong> de cada ponto no mapa, uma <strong>pasta por código</strong> e, no balão que abre ao clicar no ponto, o código, N, E, a altura e as colunas de atributo ou status.</li>
         <li>Latitude e longitude são recalculadas do UTM corrigido. O Google Earth usa o WGS84; a diferença para o SIRGAS 2000 é de poucos centímetros e não aparece no mapa.</li>
       </ul>
-      <p>A prévia mostra o nome do arquivo e o conteúdo exatamente como será gravado (role dentro dela para ver mais). Cada aba tem a sua caixa “Base corrigida”. O link <strong>Baixar relatório (.txt)</strong> grava a base, os deltas, as opções e os avisos.</p>
+      <h4>AutoCAD (.scr)</h4>
+      <ul>
+        <li>Baixa um <strong>zip</strong> (<code>&lt;nome do arquivo de entrada&gt;_autocad.zip</code>) com <strong>dois arquivos</strong>: <code>PONTOS_POINT.SCR</code> (um ponto com cota para cada ponto: <code>point E,N,h</code>) e <code>PONTOS_TEXTO.SCR</code> (o rótulo escrito em cima de cada ponto: <code>text E,N,h 1 0 TN</code>).</li>
+        <li><strong>Rótulo dos pontos</strong>: o código (padrão) ou o nome. Ponto sem rótulo não ganha texto. <strong>Altura do texto</strong>: 0,5, 1 ou 2 unidades do desenho.</li>
+        <li><strong>Incluir</strong>: a base corrigida. Vem desmarcada, como nos arquivos que costumam ser pedidos.</li>
+        <li>No AutoCAD, digite <code>SCRIPT</code>, escolha <code>PONTOS_POINT.SCR</code> e depois repita com <code>PONTOS_TEXTO.SCR</code>. A altura do texto só vale se o estilo de texto atual do desenho estiver com altura 0 (o padrão).</li>
+        <li>Na prévia, os botões <strong>Pontos</strong> e <strong>Textos</strong> trocam o arquivo mostrado. Descompacte o zip antes de usar os scripts no AutoCAD.</li>
+      </ul>
+      <p>A prévia mostra o nome do arquivo e as <strong>6 primeiras linhas</strong> (no Google Earth, os 6 primeiros pontos) exatamente como serão gravadas; o arquivo baixado leva todos os pontos. Cada aba tem a sua caixa “Base corrigida”. O link <strong>Baixar relatório (.txt)</strong> grava a base, os deltas, as opções e os avisos.</p>
     </section>
 
     <section id="aj-avisos">
@@ -244,7 +252,7 @@
           <button type="button" class="aba ativa" role="tab" aria-selected="true" aria-controls="painel-txt" data-formato="txt">Formato de texto<small>(.txt / .csv)</small></button>
           <button type="button" class="aba" role="tab" aria-selected="false" aria-controls="painel-kml" data-formato="kml">Google Earth<small>KML (.kml)</small></button>
           <button type="button" class="aba" role="tab" aria-selected="false" disabled title="Em breve">QGIS / ArcGIS<small>Shapefile (.zip) · em breve</small></button>
-          <button type="button" class="aba" role="tab" aria-selected="false" disabled title="Em breve">AutoCAD<small>script de pontos (.scr) · em breve</small></button>
+          <button type="button" class="aba" role="tab" aria-selected="false" aria-controls="painel-scr" data-formato="scr">AutoCAD<small>script de pontos (.scr)</small></button>
         </div>
         <!-- Cada <select> escondido guarda o valor; os botões de escolha são desenhados a partir dele (app.js). -->
         <div class="painel-formato" id="painel-txt" role="tabpanel">
@@ -296,7 +304,29 @@
           </div>
           <p class="dica" id="dica-kml">Latitude e longitude recalculadas do UTM corrigido. “Colado no terreno” encaixa os pontos no relevo do Google Earth.</p>
         </div>
-        <div class="previa-cab"><span class="dica">Prévia de <strong id="previa-nome"></strong></span><span class="dica" id="previa-contagem"></span></div>
+        <div class="painel-formato" id="painel-scr" role="tabpanel" hidden>
+          <div class="exportar-linha">
+            <div class="campo-escolha"><span>Rótulo dos pontos</span><select id="scr-rotulo" hidden>
+              <option value="codigo">Código</option>
+              <option value="nome">Nome</option>
+            </select></div>
+            <div class="campo-escolha"><span>Altura do texto</span><select id="scr-altura-texto" hidden>
+              <option value="0.5">0,5</option>
+              <option value="1" selected>1</option>
+              <option value="2">2</option>
+            </select></div>
+          </div>
+          <div class="exportar-linha caixas">
+            <span class="rotulo-grupo">Incluir</span>
+            <label class="caixa"><input type="checkbox" id="scr-base"> Base corrigida</label>
+          </div>
+          <p class="dica">No AutoCAD, rode o comando <strong>SCRIPT</strong> e escolha <strong>PONTOS_POINT.SCR</strong> e depois <strong>PONTOS_TEXTO.SCR</strong>. Coordenadas em Leste, Norte, altura.</p>
+        </div>
+        <div class="previa-cab"><span class="dica">Prévia de <strong id="previa-nome"></strong></span><span class="dica" id="previa-contagem"></span>
+          <div class="chips" id="scr-arquivos" role="tablist" aria-label="Arquivo mostrado na prévia" hidden>
+            <button type="button" class="chip ativa" data-arquivo="pontos" aria-selected="true">Pontos</button>
+            <button type="button" class="chip" data-arquivo="textos" aria-selected="false">Textos</button>
+          </div></div>
         <pre class="previa-saida" id="previa-saida"></pre>
       </fieldset>
 

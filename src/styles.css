@@ -198,8 +198,14 @@ fieldset.exportar { margin-top: 16px; gap: 16px; padding: 14px 16px 16px; }
 .painel-formato > .dica { margin: -8px 0 0; }
 .previa-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; margin-bottom: -8px; flex-wrap: wrap; }
 .previa-cab .dica { margin: 0; }
+.chips { display: flex; gap: 4px; }
+.chip {
+  font: inherit; font-size: 12px; height: 24px; padding: 0 10px; cursor: pointer;
+  border: 1px solid var(--borda); border-radius: 999px; background: var(--superficie); color: var(--texto-suave);
+}
+.chip.ativa { border-color: var(--primaria); color: var(--primaria); font-weight: 600; }
 .previa-saida {
-  margin: 0; padding: 8px 10px; height: 220px; overflow: auto;
+  margin: 0; padding: 8px 10px; height: calc(8 * 18px + 18px); overflow: auto; /* cabeçalho + 6 linhas + "…" */
   background: var(--fundo); border: 1px solid var(--borda); border-radius: 7px;
   font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
   white-space: pre; color: var(--texto);

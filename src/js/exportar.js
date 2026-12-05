@@ -90,5 +90,32 @@
     return L.join('\n') + '\n';
   }
 
-  RTK.exportar = { kml, escaparXml };
+  /**
+   * Scripts do AutoCAD, no formato pedido pelos clientes:
+   *   PONTOS_POINT.SCR  →  point E,N,h
+   *   PONTOS_TEXTO.SCR  →  text E,N,h <altura do texto> 0 <rótulo>
+   * Comandos em minúsculas, 3 casas com ponto decimal (a vírgula separa X, Y e Z),
+   * fim de linha do Windows e uma quebra depois da última linha.
+   * Ponto sem rótulo (código ou nome vazio) não ganha linha de texto: um texto vazio
+   * encerraria o comando no meio do script.
+   *
+   * op: { rotulo: 'codigo' | 'nome', alturaTexto: '1', casas: 3 }
+   */
+  function scr(dados, papeis, saida, op) {
+    const casas = op.casas ?? 3;
+    const iNome = papeis.indexOf('nome'), iCod = papeis.indexOf('codigo');
+    const iRotulo = op.rotulo === 'codigo' && iCod >= 0 ? iCod : iNome;
+    const pontos = [], textos = [];
+    for (const s of saida) {
+      if (!s.corrigido) continue;
+      const xyz = `${s.leste.toFixed(casas)},${s.norte.toFixed(casas)},${s.altura.toFixed(casas)}`;
+      pontos.push(`point ${xyz}`);
+      const rotulo = String(iRotulo >= 0 ? s.colunas[iRotulo] ?? '' : '').trim();
+      if (rotulo) textos.push(`text ${xyz} ${op.alturaTexto} 0 ${rotulo}`);
+    }
+    const juntar = (l) => (l.length ? l.join('\r\n') + '\r\n' : '');
+    return { pontos: juntar(pontos), textos: juntar(textos), semRotulo: pontos.length - textos.length };
+  }
+
+  RTK.exportar = { kml, scr, escaparXml };
 })(globalThis.RTK || (globalThis.RTK = {}));

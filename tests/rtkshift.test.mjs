@@ -421,3 +421,50 @@ test('KML: pastas por código, balão e caracteres especiais', () => {
   assert.ok(!k2.includes('ExtendedData'));
   assert.ok(k2.includes('<LabelStyle><scale>0</scale></LabelStyle>'));
 });
+
+// ---------------- AutoCAD (.scr) ----------------
+test('AutoCAD: point E,N,h e text E,N,h 1 0 código, com CRLF', () => {
+  const { r, dados, papeis } = corrigirExemplo();
+  const { pontos, textos, semRotulo } = RTK.exportar.scr(dados, papeis, r.saida, { rotulo: 'codigo', alturaTexto: '1', casas: 3 });
+  const ok = r.saida.filter((s) => s.corrigido);
+  const p = pontos.split('\r\n'), t = textos.split('\r\n');
+  assert.equal(p.pop(), ''); assert.equal(t.pop(), ''); // uma quebra depois da última linha
+  assert.equal(p.length, ok.length);
+  assert.ok(!pontos.replace(/\r\n/g, '').includes('\n'));
+  const s1 = ok[0];
+  const xyz = `${s1.leste.toFixed(3)},${s1.norte.toFixed(3)},${s1.altura.toFixed(3)}`;
+  assert.equal(p[0], `point ${xyz}`);
+  assert.equal(t[0], `text ${xyz} 1 0 ${s1.colunas[papeis.indexOf('codigo')]}`);
+  assert.equal(semRotulo, 0);
+  assert.ok(!r.saida.some((s) => s.ehBase)); // sem a base por padrão no exemplo
+});
+
+test('AutoCAD: rótulo pelo nome, altura do texto e ponto sem rótulo', () => {
+  const texto = ['B,set_base,7500010.000,300020.000,800.000', 'P1,,7500100.000,300200.000,801.000', 'P2,TN,7500200.000,300300.000,802.000'].join('\n');
+  const dados = RTK.pontos.interpretar(texto);
+  const papeis = ['nome', 'codigo', 'norte', 'leste', 'altura'];
+  const r = RTK.correcao.corrigir({ base: BASE_PPP, provisoria: { norte: 7500010, leste: 300020, altura: 800 }, dados, papeis,
+    linhasBase: RTK.pontos.linhasDaBase(dados, papeis, 0), tipoAltura: 'convertida', grade: null, incluirBase: true });
+  const porCodigo = RTK.exportar.scr(dados, papeis, r.saida, { rotulo: 'codigo', alturaTexto: '0.5' });
+  assert.equal(porCodigo.pontos.split('\r\n').length - 1, 3);       // base + 2 pontos
+  assert.equal(porCodigo.textos.split('\r\n').length - 1, 2);       // P1 sem código não ganha texto
+  assert.equal(porCodigo.semRotulo, 1);
+  assert.match(porCodigo.textos, / 0\.5 0 TN\r\n$/);
+  const porNome = RTK.exportar.scr(dados, papeis, r.saida, { rotulo: 'nome', alturaTexto: '2' });
+  assert.match(porNome.textos, /^text [\d.,]+ 2 0 B\r\ntext [\d.,]+ 2 0 P1\r\ntext [\d.,]+ 2 0 P2\r\n$/);
+});
+
+// ---------------- Criação de zip ----------------
+test('zip: CRC-32 do valor de referência', () => {
+  assert.equal(RTK.zip.crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
+});
+
+test('zip: os arquivos voltam byte a byte pelo leitor do app', async () => {
+  const a = 'point 300180.468,7500099.123,795.111\r\n', b = 'text 300180.468,7500099.123,795.111 1 0 TN\r\n';
+  const zip = RTK.zip.criar([{ nome: 'PONTOS_POINT.SCR', conteudo: a }, { nome: 'PONTOS_TEXTO.SCR', conteudo: b }], new Date(2026, 0, 2, 3, 4, 6));
+  assert.deepEqual([...zip.subarray(0, 4)], [0x50, 0x4b, 0x03, 0x04]);
+  const lista = await RTK.zip.listar(zip);
+  assert.deepEqual(lista.map((x) => x.nome), ['PONTOS_POINT.SCR', 'PONTOS_TEXTO.SCR']);
+  assert.equal(new TextDecoder().decode(await lista[0].ler()), a);
+  assert.equal(new TextDecoder().decode(await lista[1].ler()), b);
+});

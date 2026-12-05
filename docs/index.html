@@ -206,8 +206,14 @@ fieldset.exportar { margin-top: 16px; gap: 16px; padding: 14px 16px 16px; }
 .painel-formato > .dica { margin: -8px 0 0; }
 .previa-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; margin-bottom: -8px; flex-wrap: wrap; }
 .previa-cab .dica { margin: 0; }
+.chips { display: flex; gap: 4px; }
+.chip {
+  font: inherit; font-size: 12px; height: 24px; padding: 0 10px; cursor: pointer;
+  border: 1px solid var(--borda); border-radius: 999px; background: var(--superficie); color: var(--texto-suave);
+}
+.chip.ativa { border-color: var(--primaria); color: var(--primaria); font-weight: 600; }
 .previa-saida {
-  margin: 0; padding: 8px 10px; height: 220px; overflow: auto;
+  margin: 0; padding: 8px 10px; height: calc(8 * 18px + 18px); overflow: auto; /* cabeçalho + 6 linhas + "…" */
   background: var(--fundo); border: 1px solid var(--borda); border-radius: 7px;
   font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
   white-space: pre; color: var(--texto);
@@ -334,7 +340,7 @@ fieldset.exportar { margin-top: 16px; gap: 16px; padding: 14px 16px 16px; }
 
     <section id="aj-exportar">
       <h3>Exportação</h3>
-      <p>A caixa <em>Exportar</em> tem uma aba para cada formato. Funcionam as abas <strong>Formato de texto</strong> e <strong>Google Earth</strong>; QGIS / ArcGIS e AutoCAD aparecem como “em breve”.</p>
+      <p>A caixa <em>Exportar</em> tem uma aba para cada formato. Funcionam as abas <strong>Formato de texto</strong>, <strong>Google Earth</strong> e <strong>AutoCAD</strong>; QGIS / ArcGIS aparece como “em breve”.</p>
       <p>O arquivo corrigido leva <strong>só valores calculados</strong>: nome, Norte, Leste e altura, com 3 casas decimais (milímetro). Na aba <strong>Formato de texto</strong>, clique no botão da opção desejada:</p>
       <ul>
         <li><strong>Extensão</strong>: .txt ou .csv. Já vem com a extensão do arquivo de entrada.</li>
@@ -349,7 +355,15 @@ fieldset.exportar { margin-top: 16px; gap: 16px; padding: 14px 16px 16px; }
         <li><strong>Incluir</strong>: a <strong>base corrigida</strong> (triângulo vermelho), o <strong>nome</strong> de cada ponto no mapa, uma <strong>pasta por código</strong> e, no balão que abre ao clicar no ponto, o código, N, E, a altura e as colunas de atributo ou status.</li>
         <li>Latitude e longitude são recalculadas do UTM corrigido. O Google Earth usa o WGS84; a diferença para o SIRGAS 2000 é de poucos centímetros e não aparece no mapa.</li>
       </ul>
-      <p>A prévia mostra o nome do arquivo e o conteúdo exatamente como será gravado (role dentro dela para ver mais). Cada aba tem a sua caixa “Base corrigida”. O link <strong>Baixar relatório (.txt)</strong> grava a base, os deltas, as opções e os avisos.</p>
+      <h4>AutoCAD (.scr)</h4>
+      <ul>
+        <li>Baixa um <strong>zip</strong> (<code>&lt;nome do arquivo de entrada&gt;_autocad.zip</code>) com <strong>dois arquivos</strong>: <code>PONTOS_POINT.SCR</code> (um ponto com cota para cada ponto: <code>point E,N,h</code>) e <code>PONTOS_TEXTO.SCR</code> (o rótulo escrito em cima de cada ponto: <code>text E,N,h 1 0 TN</code>).</li>
+        <li><strong>Rótulo dos pontos</strong>: o código (padrão) ou o nome. Ponto sem rótulo não ganha texto. <strong>Altura do texto</strong>: 0,5, 1 ou 2 unidades do desenho.</li>
+        <li><strong>Incluir</strong>: a base corrigida. Vem desmarcada, como nos arquivos que costumam ser pedidos.</li>
+        <li>No AutoCAD, digite <code>SCRIPT</code>, escolha <code>PONTOS_POINT.SCR</code> e depois repita com <code>PONTOS_TEXTO.SCR</code>. A altura do texto só vale se o estilo de texto atual do desenho estiver com altura 0 (o padrão).</li>
+        <li>Na prévia, os botões <strong>Pontos</strong> e <strong>Textos</strong> trocam o arquivo mostrado. Descompacte o zip antes de usar os scripts no AutoCAD.</li>
+      </ul>
+      <p>A prévia mostra o nome do arquivo e as <strong>6 primeiras linhas</strong> (no Google Earth, os 6 primeiros pontos) exatamente como serão gravadas; o arquivo baixado leva todos os pontos. Cada aba tem a sua caixa “Base corrigida”. O link <strong>Baixar relatório (.txt)</strong> grava a base, os deltas, as opções e os avisos.</p>
     </section>
 
     <section id="aj-avisos">
@@ -476,7 +490,7 @@ fieldset.exportar { margin-top: 16px; gap: 16px; padding: 14px 16px 16px; }
           <button type="button" class="aba ativa" role="tab" aria-selected="true" aria-controls="painel-txt" data-formato="txt">Formato de texto<small>(.txt / .csv)</small></button>
           <button type="button" class="aba" role="tab" aria-selected="false" aria-controls="painel-kml" data-formato="kml">Google Earth<small>KML (.kml)</small></button>
           <button type="button" class="aba" role="tab" aria-selected="false" disabled title="Em breve">QGIS / ArcGIS<small>Shapefile (.zip) · em breve</small></button>
-          <button type="button" class="aba" role="tab" aria-selected="false" disabled title="Em breve">AutoCAD<small>script de pontos (.scr) · em breve</small></button>
+          <button type="button" class="aba" role="tab" aria-selected="false" aria-controls="painel-scr" data-formato="scr">AutoCAD<small>script de pontos (.scr)</small></button>
         </div>
         <!-- Cada <select> escondido guarda o valor; os botões de escolha são desenhados a partir dele (app.js). -->
         <div class="painel-formato" id="painel-txt" role="tabpanel">
@@ -528,7 +542,29 @@ fieldset.exportar { margin-top: 16px; gap: 16px; padding: 14px 16px 16px; }
           </div>
           <p class="dica" id="dica-kml">Latitude e longitude recalculadas do UTM corrigido. “Colado no terreno” encaixa os pontos no relevo do Google Earth.</p>
         </div>
-        <div class="previa-cab"><span class="dica">Prévia de <strong id="previa-nome"></strong></span><span class="dica" id="previa-contagem"></span></div>
+        <div class="painel-formato" id="painel-scr" role="tabpanel" hidden>
+          <div class="exportar-linha">
+            <div class="campo-escolha"><span>Rótulo dos pontos</span><select id="scr-rotulo" hidden>
+              <option value="codigo">Código</option>
+              <option value="nome">Nome</option>
+            </select></div>
+            <div class="campo-escolha"><span>Altura do texto</span><select id="scr-altura-texto" hidden>
+              <option value="0.5">0,5</option>
+              <option value="1" selected>1</option>
+              <option value="2">2</option>
+            </select></div>
+          </div>
+          <div class="exportar-linha caixas">
+            <span class="rotulo-grupo">Incluir</span>
+            <label class="caixa"><input type="checkbox" id="scr-base"> Base corrigida</label>
+          </div>
+          <p class="dica">No AutoCAD, rode o comando <strong>SCRIPT</strong> e escolha <strong>PONTOS_POINT.SCR</strong> e depois <strong>PONTOS_TEXTO.SCR</strong>. Coordenadas em Leste, Norte, altura.</p>
+        </div>
+        <div class="previa-cab"><span class="dica">Prévia de <strong id="previa-nome"></strong></span><span class="dica" id="previa-contagem"></span>
+          <div class="chips" id="scr-arquivos" role="tablist" aria-label="Arquivo mostrado na prévia" hidden>
+            <button type="button" class="chip ativa" data-arquivo="pontos" aria-selected="true">Pontos</button>
+            <button type="button" class="chip" data-arquivo="textos" aria-selected="false">Textos</button>
+          </div></div>
         <pre class="previa-saida" id="previa-saida"></pre>
       </fieldset>
 
@@ -752,7 +788,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
 })(globalThis.RTK || (globalThis.RTK = {}));
 
 // ---- arquivos.js ----
-// Leitura de .zip e extração simples de texto de .pdf, sem bibliotecas externas.
+// Leitura e criação de .zip e extração simples de texto de .pdf, sem bibliotecas externas.
 (function (RTK) {
   'use strict';
 
@@ -847,7 +883,80 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     return linhas;
   }
 
-  RTK.zip = { listar };
+  // Tabela do CRC-32 (o mesmo polinômio do zip).
+  let tabelaCrc = null;
+  function crc32(bytes) {
+    if (!tabelaCrc) {
+      tabelaCrc = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+        tabelaCrc[n] = c >>> 0;
+      }
+    }
+    let c = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) c = tabelaCrc[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  }
+
+  /**
+   * Monta um .zip sem compressão ("stored"): os arquivos ficam byte a byte como foram passados.
+   * arquivos: [{ nome, conteudo }], com conteudo em texto (gravado em UTF-8) ou Uint8Array.
+   * data: momento gravado nos arquivos (padrão: agora).
+   */
+  function criar(arquivos, data = new Date()) {
+    const utf8 = new TextEncoder();
+    const hora = (data.getHours() << 11) | (data.getMinutes() << 5) | (data.getSeconds() >> 1);
+    const dia = (Math.max(0, data.getFullYear() - 1980) << 9) | ((data.getMonth() + 1) << 5) | data.getDate();
+    const locais = [], centrais = [];
+    let deslocamento = 0;
+    for (const a of arquivos) {
+      const nome = utf8.encode(a.nome);
+      const dados = typeof a.conteudo === 'string' ? utf8.encode(a.conteudo) : a.conteudo;
+      const crc = crc32(dados);
+      const cab = new DataView(new ArrayBuffer(30));
+      cab.setUint32(0, 0x04034b50, true);
+      cab.setUint16(4, 20, true);            // versão necessária
+      cab.setUint16(6, 0x0800, true);        // nomes em UTF-8
+      cab.setUint16(8, 0, true);             // sem compressão
+      cab.setUint16(10, hora, true);
+      cab.setUint16(12, dia, true);
+      cab.setUint32(14, crc, true);
+      cab.setUint32(18, dados.length, true);
+      cab.setUint32(22, dados.length, true);
+      cab.setUint16(26, nome.length, true);
+      locais.push(new Uint8Array(cab.buffer), nome, dados);
+      const cen = new DataView(new ArrayBuffer(46));
+      cen.setUint32(0, 0x02014b50, true);
+      cen.setUint16(4, 20, true);
+      cen.setUint16(6, 20, true);
+      cen.setUint16(8, 0x0800, true);
+      cen.setUint16(10, 0, true);
+      cen.setUint16(12, hora, true);
+      cen.setUint16(14, dia, true);
+      cen.setUint32(16, crc, true);
+      cen.setUint32(20, dados.length, true);
+      cen.setUint32(24, dados.length, true);
+      cen.setUint16(28, nome.length, true);
+      cen.setUint32(42, deslocamento, true);
+      centrais.push(new Uint8Array(cen.buffer), nome);
+      deslocamento += 30 + nome.length + dados.length;
+    }
+    const tamanhoCentral = centrais.reduce((t, b) => t + b.length, 0);
+    const fim = new DataView(new ArrayBuffer(22));
+    fim.setUint32(0, 0x06054b50, true);
+    fim.setUint16(8, arquivos.length, true);
+    fim.setUint16(10, arquivos.length, true);
+    fim.setUint32(12, tamanhoCentral, true);
+    fim.setUint32(16, deslocamento, true);
+    const partes = [...locais, ...centrais, new Uint8Array(fim.buffer)];
+    const saida = new Uint8Array(partes.reduce((t, b) => t + b.length, 0));
+    let p = 0;
+    for (const b of partes) { saida.set(b, p); p += b.length; }
+    return saida;
+  }
+
+  RTK.zip = { listar, criar, crc32 };
   RTK.pdf = { extrairTexto };
 })(globalThis.RTK || (globalThis.RTK = {}));
 
@@ -1595,7 +1704,34 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     return L.join('\n') + '\n';
   }
 
-  RTK.exportar = { kml, escaparXml };
+  /**
+   * Scripts do AutoCAD, no formato pedido pelos clientes:
+   *   PONTOS_POINT.SCR  →  point E,N,h
+   *   PONTOS_TEXTO.SCR  →  text E,N,h <altura do texto> 0 <rótulo>
+   * Comandos em minúsculas, 3 casas com ponto decimal (a vírgula separa X, Y e Z),
+   * fim de linha do Windows e uma quebra depois da última linha.
+   * Ponto sem rótulo (código ou nome vazio) não ganha linha de texto: um texto vazio
+   * encerraria o comando no meio do script.
+   *
+   * op: { rotulo: 'codigo' | 'nome', alturaTexto: '1', casas: 3 }
+   */
+  function scr(dados, papeis, saida, op) {
+    const casas = op.casas ?? 3;
+    const iNome = papeis.indexOf('nome'), iCod = papeis.indexOf('codigo');
+    const iRotulo = op.rotulo === 'codigo' && iCod >= 0 ? iCod : iNome;
+    const pontos = [], textos = [];
+    for (const s of saida) {
+      if (!s.corrigido) continue;
+      const xyz = `${s.leste.toFixed(casas)},${s.norte.toFixed(casas)},${s.altura.toFixed(casas)}`;
+      pontos.push(`point ${xyz}`);
+      const rotulo = String(iRotulo >= 0 ? s.colunas[iRotulo] ?? '' : '').trim();
+      if (rotulo) textos.push(`text ${xyz} ${op.alturaTexto} 0 ${rotulo}`);
+    }
+    const juntar = (l) => (l.length ? l.join('\r\n') + '\r\n' : '');
+    return { pontos: juntar(pontos), textos: juntar(textos), semRotulo: pontos.length - textos.length };
+  }
+
+  RTK.exportar = { kml, scr, escaparXml };
 })(globalThis.RTK || (globalThis.RTK = {}));
 
 // ---- app.js ----
@@ -1613,6 +1749,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     resultado: null,
     grades: {},         // grades já carregadas
     aba: 'txt',         // aba da caixa Exportar
+    arquivoScr: 'pontos', // arquivo do AutoCAD mostrado na prévia
   };
 
   const GRADES = {
@@ -1627,6 +1764,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
     return t === '' ? NaN : Number(t);
   };
+  const LIMITE_EXEMPLO = 6; // linhas de exemplo nas tabelas e prévias
   const fmt = (v, casas = 3) => (Number.isFinite(v) ? v.toFixed(casas) : '—');
   const fmtSinal = (v, casas = 4) => (Number.isFinite(v) ? (v >= 0 ? '+' : '') + v.toFixed(casas) : '—');
   const escapar = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1756,6 +1894,8 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     const temGeo = p.includes('latitude') && p.includes('longitude');
     $('exp-codigo').disabled = !temCodigo;
     $('kml-pastas').disabled = !temCodigo;
+    $('scr-rotulo').querySelector('option[value=codigo]').disabled = !temCodigo;
+    if (novoArquivo || !temCodigo) $('scr-rotulo').value = temCodigo ? 'codigo' : 'nome';
     if (novoArquivo) {
       const iN = p.indexOf('norte'), iE = p.indexOf('leste');
       $('exp-ordem').value = iE >= 0 && iN >= 0 && iE < iN ? 'EN' : 'NE';
@@ -1787,7 +1927,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
   // ---------- botões de escolha ----------
   // Cada <select> escondido continua guardando o valor (e as opções desativadas);
   // os botões só o mostram e o alteram.
-  const ESCOLHAS = ['exp-extensao', 'exp-ordem', 'exp-separador', 'exp-decimal', 'exp-formato-geo', 'kml-altura'];
+  const ESCOLHAS = ['exp-extensao', 'exp-ordem', 'exp-separador', 'exp-decimal', 'exp-formato-geo', 'kml-altura', 'scr-rotulo', 'scr-altura-texto'];
 
   function prepararEscolhas() {
     for (const id of ESCOLHAS) {
@@ -1848,7 +1988,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     html += '</thead><tbody>';
     const bases = new Set(linhasBase());
     const inicio = d.cabecalho ? 1 : 0;
-    d.linhas.slice(inicio).filter((l) => l.length).slice(0, 8).forEach((l) => {
+    d.linhas.slice(inicio).filter((l) => l.length).slice(0, LIMITE_EXEMPLO).forEach((l) => {
       const ehBase = bases.has(d.linhas.indexOf(l));
       html += `<tr${ehBase ? ' class="linha-base"' : ''}>` +
         [...Array(d.nColunas).keys()].map((c) => `<td>${escapar(l[c])}</td>`).join('') + '</tr>';
@@ -2002,7 +2142,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     const d = estado.dados, p = estado.papeis;
     const iN = p.indexOf('norte'), iE = p.indexOf('leste'), iH = p.indexOf('altura');
     const iNome = p.indexOf('nome');
-    const linhas = r.saida.filter((s) => s.corrigido && !s.ehBase).slice(0, 12);
+    const linhas = r.saida.filter((s) => s.corrigido && !s.ehBase).slice(0, LIMITE_EXEMPLO);
     let html = '<thead><tr><th>Ponto</th><th>N antes</th><th>N depois</th><th>E antes</th><th>E depois</th><th>h antes</th><th>h depois</th></tr></thead><tbody>';
     for (const s of linhas) {
       const c = s.colunas;
@@ -2045,10 +2185,15 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     });
   }
 
-  function nomeSaida(ext = $('exp-extensao').value) {
+  /** Nome do arquivo de pontos, sem a extensão. */
+  function nomeEntrada() {
     const nome = estado.nomePontos || 'pontos.txt';
     const i = nome.lastIndexOf('.');
-    return (i > 0 ? nome.slice(0, i) : nome) + '_corrigido.' + ext;
+    return i > 0 ? nome.slice(0, i) : nome;
+  }
+
+  function nomeSaida(ext = $('exp-extensao').value) {
+    return nomeEntrada() + '_corrigido.' + ext;
   }
 
   function textoKml(r) {
@@ -2069,8 +2214,24 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     });
   }
 
-  /** Arquivo da aba ativa: nome, conteúdo, tipo e texto do botão. */
+  const NOMES_SCR = { pontos: 'PONTOS_POINT.SCR', textos: 'PONTOS_TEXTO.SCR' };
+  function scriptsAutocad(r) {
+    const saida = $('scr-base').checked ? r.saida : r.saida.filter((s) => !s.ehBase);
+    return RTK.exportar.scr(estado.dados, estado.papeis, saida, {
+      rotulo: $('scr-rotulo').value,
+      alturaTexto: $('scr-altura-texto').value,
+      casas: 3,
+    });
+  }
+
+  /** Arquivo da aba ativa: nome, conteúdo, tipo e texto do botão (o AutoCAD tem dois arquivos). */
   function arquivoAtual(r) {
+    if (estado.aba === 'scr') {
+      const scr = scriptsAutocad(r);
+      const arquivos = Object.entries(NOMES_SCR).map(([k, nome]) => ({ nome, conteudo: scr[k] }));
+      return { nome: NOMES_SCR[estado.arquivoScr], conteudo: scr[estado.arquivoScr], tipo: 'text/plain;charset=utf-8',
+        botao: 'Baixar zip com os 2 arquivos (.zip)', arquivos, nomeZip: nomeEntrada() + '_autocad.zip' };
+    }
     if (estado.aba === 'kml') {
       return { nome: nomeSaida('kml'), conteudo: textoKml(r), tipo: 'application/vnd.google-earth.kml+xml', botao: 'Baixar KML (.kml)' };
     }
@@ -2078,27 +2239,45 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     return { nome: nomeSaida(ext), conteudo: textoSaida(r), tipo: 'text/plain;charset=utf-8', botao: `Baixar arquivo de texto (.${ext})` };
   }
 
-  const LIMITE_PREVIA = 200;
+  /** Prévia da exportação: só as primeiras linhas (ou pontos) de exemplo. */
   function desenharPreviaSaida(r) {
     const arq = arquivoAtual(r);
     const linhas = arq.conteudo.split(/\r?\n/);
     if (linhas[linhas.length - 1] === '') linhas.pop();
-    let contagem;
+    const de = (mostrados, total, nome) => (total > mostrados ? `${mostrados} de ${total} ${nome}` : `${total} ${total === 1 ? nome.replace(/s$/, '') : nome}`);
+    let texto, contagem = '';
+    $('previa-contagem').hidden = estado.aba === 'scr';
+    $('scr-arquivos').hidden = estado.aba !== 'scr';
     if (estado.aba === 'kml') {
-      const n = (arq.conteudo.match(/<Placemark>/g) || []).length;
-      contagem = `${n} ${n === 1 ? 'ponto' : 'pontos'}`;
+      // Cabeçalho do KML e os primeiros pontos completos.
+      const fins = [...arq.conteudo.matchAll(/<\/Placemark>\n/g)];
+      const corte = fins.length > LIMITE_EXEMPLO ? fins[LIMITE_EXEMPLO - 1].index + fins[LIMITE_EXEMPLO - 1][0].length : arq.conteudo.length;
+      texto = arq.conteudo.slice(0, corte).replace(/\n$/, '') + (corte < arq.conteudo.length ? '\n…' : '');
+      contagem = de(Math.min(LIMITE_EXEMPLO, fins.length), fins.length, 'pontos');
     } else {
-      const nDados = linhas.length - ($('exp-cabecalho').checked ? 1 : 0);
-      contagem = linhas.length > LIMITE_PREVIA ? `primeiras ${LIMITE_PREVIA} de ${nDados} linhas` : `${nDados} ${nDados === 1 ? 'linha' : 'linhas'}`;
+      const cab = estado.aba === 'txt' && $('exp-cabecalho').checked ? 1 : 0;
+      const nDados = linhas.length - cab;
+      texto = linhas.slice(0, cab + LIMITE_EXEMPLO).join('\n') + (nDados > LIMITE_EXEMPLO ? '\n…' : '');
+      if (estado.aba === 'txt') contagem = de(Math.min(LIMITE_EXEMPLO, nDados), nDados, 'linhas');
+      else {
+        $('scr-arquivos').querySelectorAll('.chip').forEach((c) => {
+          const ativa = c.dataset.arquivo === estado.arquivoScr;
+          c.classList.toggle('ativa', ativa);
+          c.setAttribute('aria-selected', String(ativa));
+        });
+      }
     }
-    const limite = estado.aba === 'kml' ? LIMITE_PREVIA * 4 : LIMITE_PREVIA;
-    $('previa-saida').textContent = linhas.slice(0, limite).join('\n') + (linhas.length > limite ? '\n…' : '');
+    $('previa-saida').textContent = texto;
     $('previa-nome').textContent = arq.nome;
     $('previa-contagem').textContent = contagem;
     $('baixar-pontos').textContent = arq.botao;
   }
 
   function prepararAbas() {
+    $('scr-arquivos').querySelectorAll('.chip').forEach((c) => c.addEventListener('click', () => {
+      estado.arquivoScr = c.dataset.arquivo;
+      if (estado.resultado) desenharPreviaSaida(estado.resultado);
+    }));
     document.querySelectorAll('.aba[data-formato]').forEach((aba) => aba.addEventListener('click', () => {
       if (aba.disabled || estado.aba === aba.dataset.formato) return;
       estado.aba = aba.dataset.formato;
@@ -2194,7 +2373,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
       .forEach((id) => $(id).addEventListener('input', recalcular));
     ['base-fuso', 'base-hemisferio', 'op-grade', 'op-incluir-base', 'exp-extensao', 'exp-ordem', 'exp-separador',
       'exp-formato-geo', 'exp-cabecalho', 'exp-codigo', 'exp-geo', 'exp-outra-altura', 'exp-manter-fuso', 'op-fuso-pontos',
-      'kml-altura', 'kml-base', 'kml-nome', 'kml-pastas', 'kml-balao']
+      'kml-altura', 'kml-base', 'kml-nome', 'kml-pastas', 'kml-balao', 'scr-rotulo', 'scr-altura-texto', 'scr-base']
       .forEach((id) => $(id).addEventListener('change', recalcular));
     $('exp-decimal').addEventListener('change', () => { evitarConflitoDecimal(); recalcular(); });
     $('base-tipo').addEventListener('change', () => { atualizarRotulos(); recalcular(); });
@@ -2208,7 +2387,9 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
       const r = estado.resultado;
       if (!r) return;
       const arq = arquivoAtual(r);
-      baixar(arq.nome, arq.conteudo, arq.tipo);
+      // AutoCAD: os dois scripts num zip só (um download).
+      if (arq.arquivos) baixar(arq.nomeZip, RTK.zip.criar(arq.arquivos), 'application/zip');
+      else baixar(arq.nome, arq.conteudo, arq.tipo);
     });
     $('baixar-relatorio').addEventListener('click', () => {
       const r = estado.resultado;
