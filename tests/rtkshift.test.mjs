@@ -6,7 +6,7 @@ import vm from 'node:vm';
 
 const raiz = new URL('../', import.meta.url);
 const ler = (c) => readFileSync(new URL(c, raiz), 'utf8');
-for (const m of ['geodesia.js', 'grade.js', 'arquivos.js', 'pontos.js', 'ppp.js', 'correcao.js']) {
+for (const m of ['geodesia.js', 'grade.js', 'arquivos.js', 'pontos.js', 'ppp.js', 'correcao.js', 'exportar.js']) {
   vm.runInThisContext(ler(`src/js/${m}`), { filename: m });
 }
 const { RTK } = globalThis;
@@ -369,4 +369,55 @@ test('aceita letra O (oeste) e graus sem zero à esquerda', () => {
   const f = RTK.pontos.detectarFormatoGeo(d, p);
   assert.equal(RTK.pontos.formatarGeo(-48.25, f, 'ponto', 'lon'), '48°15\'00.0"O');
   assert.equal(RTK.pontos.formatarGeo(-22.5, f, 'ponto', 'lat'), '22°30\'00.0"S');
+});
+
+// ---------------- Google Earth (KML) ----------------
+const opKml = (extra = {}) => ({ nome: 'teste_corrigido', mc: -51, hemisferio: 'S', altura: 'terreno', campoAltura: 'altura',
+  rotuloAltura: 'Altitude normal', nomeNoMapa: true, pastaPorCodigo: false, balao: true, casas: 3, ...extra });
+
+test('KML: um Placemark por ponto corrigido, com longitude antes da latitude', () => {
+  const { r, dados, papeis } = corrigirExemplo({ incluirBase: true });
+  const k = RTK.exportar.kml(dados, papeis, r.saida, opKml());
+  assert.match(k, /^<\?xml version="1.0" encoding="UTF-8"\?>\n<kml xmlns="http:\/\/www.opengis.net\/kml\/2.2">/);
+  const corrigidos = r.saida.filter((s) => s.corrigido);
+  assert.equal((k.match(/<Placemark>/g) || []).length, corrigidos.length);
+  assert.equal((k.match(/<Placemark>/g) || []).length, (k.match(/<\/Placemark>/g) || []).length);
+  // A base vem primeiro, com o estilo próprio.
+  assert.ok(k.indexOf('#base') < k.indexOf('#ponto'));
+  const coords = [...k.matchAll(/<coordinates>([^<]+)<\/coordinates>/g)].map((m) => m[1].split(',').map(Number));
+  const p1 = corrigidos.find((s) => !s.ehBase);
+  const g = RTK.geodesia.utmParaGeo(p1.leste, p1.norte, -51, 'S');
+  perto(coords[1][0], g.lon, 1e-9, 'lon');
+  perto(coords[1][1], g.lat, 1e-9, 'lat');
+  assert.equal(coords[1][2], 0); // colado no terreno
+  assert.ok(!k.includes('altitudeMode'));
+});
+
+test('KML: altura absoluta usa o campo da altitude normal', () => {
+  const { r, dados, papeis } = corrigirExemplo({ tipoAltura: 'elipsoidal' });
+  const k = RTK.exportar.kml(dados, papeis, r.saida, opKml({ altura: 'absoluta', campoAltura: 'outraAltura' }));
+  const p1 = r.saida.find((s) => s.corrigido && !s.ehBase);
+  assert.ok(k.includes('<altitudeMode>absolute</altitudeMode>'));
+  assert.ok(k.includes(`,${p1.outraAltura.toFixed(3)}</coordinates>`));
+  assert.ok(!k.includes(`,${p1.altura.toFixed(3)}</coordinates>`));
+});
+
+test('KML: pastas por código, balão e caracteres especiais', () => {
+  const texto = ['B,set_base,7500010.000,300020.000,800.000', 'P&1,<MURO>,7500100.000,300200.000,801.000',
+    'P2,cerca,7500200.000,300300.000,802.000', 'P3,<MURO>,7500150.000,300250.000,801.500'].join('\n');
+  const dados = RTK.pontos.interpretar(texto);
+  const papeis = RTK.pontos.sugerirColunas(dados);
+  const r = RTK.correcao.corrigir({ base: BASE_PPP, provisoria: { norte: 7500010, leste: 300020, altura: 800 }, dados, papeis,
+    linhasBase: RTK.pontos.linhasDaBase(dados, papeis, 0), tipoAltura: 'convertida', grade: null, incluirBase: true });
+  const k = RTK.exportar.kml(dados, papeis, r.saida, opKml({ pastaPorCodigo: true }));
+  assert.ok(k.includes('<name>P&amp;1</name>'));
+  assert.ok(k.includes('<Folder><name>&lt;MURO&gt;</name>'));
+  assert.equal((k.match(/<Folder>/g) || []).length, 3); // base, <MURO>, cerca
+  assert.ok(k.includes('<Data name="Código"><value>cerca</value></Data>'));
+  assert.ok(!/<(?![A-Za-z/?])/.test(k), 'nenhum < solto no texto');
+  assert.ok(!k.includes('<MURO>'));
+  // Sem balão e sem nome no mapa
+  const k2 = RTK.exportar.kml(dados, papeis, r.saida, opKml({ balao: false, nomeNoMapa: false }));
+  assert.ok(!k2.includes('ExtendedData'));
+  assert.ok(k2.includes('<LabelStyle><scale>0</scale></LabelStyle>'));
 });

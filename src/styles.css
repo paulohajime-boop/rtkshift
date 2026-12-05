@@ -194,7 +194,8 @@ fieldset.exportar { margin-top: 16px; gap: 16px; padding: 14px 16px 16px; }
 .exportar-linha.caixas label.caixa { min-height: 34px; } /* mesma altura dos botões de escolha: a linha não pula */
 .caixa-com-escolha { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; } /* caixa e formato descem juntos */
 .caixa-com-escolha .escolha button { padding: 0 8px; }
-fieldset.exportar > .dica { margin: -8px 0 0; }
+.painel-formato { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.painel-formato > .dica { margin: -8px 0 0; }
 .previa-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; margin-bottom: -8px; flex-wrap: wrap; }
 .previa-cab .dica { margin: 0; }
 .previa-saida {

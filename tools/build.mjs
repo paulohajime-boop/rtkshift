@@ -8,7 +8,7 @@ const ler = (caminho) => readFileSync(new URL(caminho, raiz), 'utf8');
 const pacote = JSON.parse(ler('package.json'));
 
 // Ordem importa: cada módulo usa os anteriores.
-const MODULOS = ['geodesia.js', 'grade.js', 'arquivos.js', 'pontos.js', 'ppp.js', 'correcao.js', 'app.js'];
+const MODULOS = ['geodesia.js', 'grade.js', 'arquivos.js', 'pontos.js', 'ppp.js', 'correcao.js', 'exportar.js', 'app.js'];
 
 const js = MODULOS.map((m) => `// ---- ${m} ----\n${ler(`src/js/${m}`)}`).join('\n');
 const css = ler('src/styles.css');

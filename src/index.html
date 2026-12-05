@@ -102,7 +102,7 @@
 
     <section id="aj-exportar">
       <h3>Exportação</h3>
-      <p>A caixa <em>Exportar</em> tem uma aba para cada formato. Por enquanto funciona a aba <strong>Formato de texto</strong>; Google Earth, QGIS / ArcGIS e AutoCAD aparecem como “em breve”.</p>
+      <p>A caixa <em>Exportar</em> tem uma aba para cada formato. Funcionam as abas <strong>Formato de texto</strong> e <strong>Google Earth</strong>; QGIS / ArcGIS e AutoCAD aparecem como “em breve”.</p>
       <p>O arquivo corrigido leva <strong>só valores calculados</strong>: nome, Norte, Leste e altura, com 3 casas decimais (milímetro). Na aba <strong>Formato de texto</strong>, clique no botão da opção desejada:</p>
       <ul>
         <li><strong>Extensão</strong>: .txt ou .csv. Já vem com a extensão do arquivo de entrada.</li>
@@ -111,7 +111,13 @@
         <li><strong>Incluir</strong>: a <strong>base corrigida</strong> como primeira linha, o <strong>código</strong>, o <strong>cabeçalho</strong>, a <strong>latitude/longitude recalculadas</strong> (ao marcar, aparece a escolha entre graus:min:seg, no formato da entrada, e graus decimais) e a <strong>outra altura</strong>. Quando os pontos foram gravados em outro fuso UTM, aparece também <strong>Manter no fuso dos pontos</strong>.</li>
         <li>As colunas marcadas como <em>Atributo</em> ou <em>Status</em> vão no fim da linha.</li>
       </ul>
-      <p>A prévia mostra o nome do arquivo e as linhas exatamente como serão gravadas (até 200; role dentro dela para ver mais). O link <strong>Baixar relatório (.txt)</strong> grava a base, os deltas, as opções e os avisos.</p>
+      <h4>Google Earth (.kml)</h4>
+      <ul>
+        <li><strong>Altura no Google Earth</strong>: “Colado no terreno” encaixa os pontos no relevo do Google Earth (o mais comum). “Absoluta” usa a <strong>altitude normal/ortométrica</strong>, mesmo que o arquivo de texto saia com a elipsoidal, porque o Google Earth mede a altura a partir do geoide. Sem a altitude normal da base, essa opção fica desativada.</li>
+        <li><strong>Incluir</strong>: a <strong>base corrigida</strong> (triângulo vermelho), o <strong>nome</strong> de cada ponto no mapa, uma <strong>pasta por código</strong> e, no balão que abre ao clicar no ponto, o código, N, E, a altura e as colunas de atributo ou status.</li>
+        <li>Latitude e longitude são recalculadas do UTM corrigido. O Google Earth usa o WGS84; a diferença para o SIRGAS 2000 é de poucos centímetros e não aparece no mapa.</li>
+      </ul>
+      <p>A prévia mostra o nome do arquivo e o conteúdo exatamente como será gravado (role dentro dela para ver mais). Cada aba tem a sua caixa “Base corrigida”. O link <strong>Baixar relatório (.txt)</strong> grava a base, os deltas, as opções e os avisos.</p>
     </section>
 
     <section id="aj-avisos">
@@ -235,12 +241,13 @@
       <fieldset class="exportar">
         <legend>Exportar</legend>
         <div class="abas" role="tablist" aria-label="Formato do arquivo">
-          <button type="button" class="aba ativa" role="tab" aria-selected="true">Formato de texto<small>(.txt / .csv)</small></button>
-          <button type="button" class="aba" role="tab" aria-selected="false" disabled title="Em breve">Google Earth<small>KML (.kml) · em breve</small></button>
+          <button type="button" class="aba ativa" role="tab" aria-selected="true" aria-controls="painel-txt" data-formato="txt">Formato de texto<small>(.txt / .csv)</small></button>
+          <button type="button" class="aba" role="tab" aria-selected="false" aria-controls="painel-kml" data-formato="kml">Google Earth<small>KML (.kml)</small></button>
           <button type="button" class="aba" role="tab" aria-selected="false" disabled title="Em breve">QGIS / ArcGIS<small>Shapefile (.zip) · em breve</small></button>
           <button type="button" class="aba" role="tab" aria-selected="false" disabled title="Em breve">AutoCAD<small>script de pontos (.scr) · em breve</small></button>
         </div>
         <!-- Cada <select> escondido guarda o valor; os botões de escolha são desenhados a partir dele (app.js). -->
+        <div class="painel-formato" id="painel-txt" role="tabpanel">
         <div class="exportar-linha">
           <div class="campo-escolha"><span>Extensão</span><select id="exp-extensao" hidden>
             <option value="txt">.txt</option>
@@ -272,6 +279,23 @@
           <label class="caixa" id="caixa-manter-fuso" hidden><input type="checkbox" id="exp-manter-fuso"> <span id="rotulo-manter-fuso">Manter no fuso dos pontos</span></label>
         </div>
         <p class="dica">Saem só valores calculados (3 casas decimais) e as colunas marcadas como atributo ou status.</p>
+        </div>
+        <div class="painel-formato" id="painel-kml" role="tabpanel" hidden>
+          <div class="exportar-linha">
+            <div class="campo-escolha"><span>Altura no Google Earth</span><select id="kml-altura" hidden>
+              <option value="terreno">Colado no terreno</option>
+              <option value="absoluta">Absoluta</option>
+            </select></div>
+          </div>
+          <div class="exportar-linha caixas">
+            <span class="rotulo-grupo">Incluir</span>
+            <label class="caixa"><input type="checkbox" id="kml-base" checked> Base corrigida</label>
+            <label class="caixa"><input type="checkbox" id="kml-nome" checked> Nome no mapa</label>
+            <label class="caixa"><input type="checkbox" id="kml-pastas" checked> Pasta por código</label>
+            <label class="caixa"><input type="checkbox" id="kml-balao" checked> N, E e altura no balão</label>
+          </div>
+          <p class="dica" id="dica-kml">Latitude e longitude recalculadas do UTM corrigido. “Colado no terreno” encaixa os pontos no relevo do Google Earth.</p>
+        </div>
         <div class="previa-cab"><span class="dica">Prévia de <strong id="previa-nome"></strong></span><span class="dica" id="previa-contagem"></span></div>
         <pre class="previa-saida" id="previa-saida"></pre>
       </fieldset>

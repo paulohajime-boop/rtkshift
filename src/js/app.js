@@ -11,6 +11,7 @@
     papeis: [],
     resultado: null,
     grades: {},         // grades já carregadas
+    aba: 'txt',         // aba da caixa Exportar
   };
 
   const GRADES = {
@@ -33,8 +34,8 @@
     return new Uint8Array(await arquivo.arrayBuffer());
   }
 
-  function baixar(nome, conteudo) {
-    const url = URL.createObjectURL(new Blob([conteudo], { type: 'text/plain;charset=utf-8' }));
+  function baixar(nome, conteudo, tipo = 'text/plain;charset=utf-8') {
+    const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
     const a = Object.assign(document.createElement('a'), { href: url, download: nome });
     document.body.appendChild(a);
     a.click();
@@ -153,6 +154,7 @@
     const temCodigo = p.includes('codigo');
     const temGeo = p.includes('latitude') && p.includes('longitude');
     $('exp-codigo').disabled = !temCodigo;
+    $('kml-pastas').disabled = !temCodigo;
     if (novoArquivo) {
       const iN = p.indexOf('norte'), iE = p.indexOf('leste');
       $('exp-ordem').value = iE >= 0 && iN >= 0 && iE < iN ? 'EN' : 'NE';
@@ -184,7 +186,7 @@
   // ---------- botões de escolha ----------
   // Cada <select> escondido continua guardando o valor (e as opções desativadas);
   // os botões só o mostram e o alteram.
-  const ESCOLHAS = ['exp-extensao', 'exp-ordem', 'exp-separador', 'exp-decimal', 'exp-formato-geo'];
+  const ESCOLHAS = ['exp-extensao', 'exp-ordem', 'exp-separador', 'exp-decimal', 'exp-formato-geo', 'kml-altura'];
 
   function prepararEscolhas() {
     for (const id of ESCOLHAS) {
@@ -331,6 +333,11 @@
     };
 
     const base = baseAtual();
+    // "Absoluta" no Google Earth precisa da altitude normal/ortométrica.
+    const opAbsoluta = $('kml-altura').querySelector('option[value=absoluta]');
+    opAbsoluta.disabled = !Number.isFinite(base.alturaConvertida);
+    if (opAbsoluta.disabled && $('kml-altura').value === 'absoluta') $('kml-altura').value = 'terreno';
+    sincronizarEscolhas();
     if (!estado.dados) return mostrarVazio('Carregue o arquivo de pontos para ver o resultado.');
     if (![base.norte, base.leste, base.alturaElipsoidal].every(Number.isFinite)) {
       return mostrarVazio('Preencha a base corrigida (Norte, Leste e altura elipsoidal) ou carregue o arquivo do PPP.');
@@ -355,7 +362,7 @@
         tipoAltura,
         grade,
         nomeGrade,
-        incluirBase: $('op-incluir-base').checked,
+        incluirBase: true, // cada formato decide se a base sai (caixas "Base corrigida")
         mcPontos: deteccao.mc,
         manterFusoPontos,
       });
@@ -394,7 +401,7 @@
     const d = estado.dados, p = estado.papeis;
     const iN = p.indexOf('norte'), iE = p.indexOf('leste'), iH = p.indexOf('altura');
     const iNome = p.indexOf('nome');
-    const linhas = r.saida.filter((s) => s.corrigido).slice(0, 12);
+    const linhas = r.saida.filter((s) => s.corrigido && !s.ehBase).slice(0, 12);
     let html = '<thead><tr><th>Ponto</th><th>N antes</th><th>N depois</th><th>E antes</th><th>E depois</th><th>h antes</th><th>h depois</th></tr></thead><tbody>';
     for (const s of linhas) {
       const c = s.colunas;
@@ -405,7 +412,7 @@
         `<td class="num-col antes">${antes(iH)}</td><td class="num-col">${fmt(s.altura)}</td></tr>`;
     }
     $('tabela-resultado').innerHTML = html + '</tbody>';
-    const total = r.saida.filter((s) => s.corrigido).length;
+    const total = r.saida.filter((s) => s.corrigido && !s.ehBase).length;
     $('nota-tabela').textContent = total > linhas.length ? `Mostrando ${linhas.length} de ${total} pontos.` : '';
     void d;
   }
@@ -419,7 +426,8 @@
     const ort = r.opcoes.base.tipoAltura === 'ortometrica';
     const principal = r.opcoes.tipoAltura;
     const formatoGeo = $('exp-formato-geo').value === 'gms' ? estado.formatoGeoEntrada : { tipo: 'decimal' };
-    return RTK.pontos.montarSaida(estado.dados, estado.papeis, r.saida, {
+    const saida = $('op-incluir-base').checked ? r.saida : r.saida.filter((s) => !s.ehBase);
+    return RTK.pontos.montarSaida(estado.dados, estado.papeis, saida, {
       ordem: $('exp-ordem').value,
       separador: $('exp-separador').value,
       decimal: $('exp-decimal').value,
@@ -436,23 +444,71 @@
     });
   }
 
-  function nomeSaida() {
+  function nomeSaida(ext = $('exp-extensao').value) {
     const nome = estado.nomePontos || 'pontos.txt';
     const i = nome.lastIndexOf('.');
-    return (i > 0 ? nome.slice(0, i) : nome) + '_corrigido.' + $('exp-extensao').value;
+    return (i > 0 ? nome.slice(0, i) : nome) + '_corrigido.' + ext;
+  }
+
+  function textoKml(r) {
+    const ort = r.opcoes.base.tipoAltura === 'ortometrica';
+    const convertida = r.opcoes.tipoAltura === 'convertida';
+    const saida = $('kml-base').checked ? r.saida : r.saida.filter((s) => !s.ehBase);
+    return RTK.exportar.kml(estado.dados, estado.papeis, saida, {
+      nome: nomeSaida('kml').replace(/\.kml$/, ''),
+      mc: r.fusos.saida,
+      hemisferio: r.opcoes.base.hemisferio,
+      altura: $('kml-altura').value,
+      campoAltura: convertida ? 'altura' : 'outraAltura',
+      rotuloAltura: convertida ? (ort ? 'Altitude ortométrica' : 'Altitude normal') : 'Altura elipsoidal',
+      nomeNoMapa: $('kml-nome').checked,
+      pastaPorCodigo: $('kml-pastas').checked && !$('kml-pastas').disabled,
+      balao: $('kml-balao').checked,
+      casas: 3,
+    });
+  }
+
+  /** Arquivo da aba ativa: nome, conteúdo, tipo e texto do botão. */
+  function arquivoAtual(r) {
+    if (estado.aba === 'kml') {
+      return { nome: nomeSaida('kml'), conteudo: textoKml(r), tipo: 'application/vnd.google-earth.kml+xml', botao: 'Baixar KML (.kml)' };
+    }
+    const ext = $('exp-extensao').value;
+    return { nome: nomeSaida(ext), conteudo: textoSaida(r), tipo: 'text/plain;charset=utf-8', botao: `Baixar arquivo de texto (.${ext})` };
   }
 
   const LIMITE_PREVIA = 200;
   function desenharPreviaSaida(r) {
-    const linhas = textoSaida(r).split(/\r?\n/);
+    const arq = arquivoAtual(r);
+    const linhas = arq.conteudo.split(/\r?\n/);
     if (linhas[linhas.length - 1] === '') linhas.pop();
-    const nDados = linhas.length - ($('exp-cabecalho').checked ? 1 : 0);
-    $('previa-saida').textContent = linhas.slice(0, LIMITE_PREVIA).join('\n');
-    $('previa-nome').textContent = nomeSaida();
-    $('previa-contagem').textContent = linhas.length > LIMITE_PREVIA
-      ? `primeiras ${LIMITE_PREVIA} de ${nDados} linhas`
-      : `${nDados} ${nDados === 1 ? 'linha' : 'linhas'}`;
-    $('baixar-pontos').textContent = `Baixar arquivo de texto (.${$('exp-extensao').value})`;
+    let contagem;
+    if (estado.aba === 'kml') {
+      const n = (arq.conteudo.match(/<Placemark>/g) || []).length;
+      contagem = `${n} ${n === 1 ? 'ponto' : 'pontos'}`;
+    } else {
+      const nDados = linhas.length - ($('exp-cabecalho').checked ? 1 : 0);
+      contagem = linhas.length > LIMITE_PREVIA ? `primeiras ${LIMITE_PREVIA} de ${nDados} linhas` : `${nDados} ${nDados === 1 ? 'linha' : 'linhas'}`;
+    }
+    const limite = estado.aba === 'kml' ? LIMITE_PREVIA * 4 : LIMITE_PREVIA;
+    $('previa-saida').textContent = linhas.slice(0, limite).join('\n') + (linhas.length > limite ? '\n…' : '');
+    $('previa-nome').textContent = arq.nome;
+    $('previa-contagem').textContent = contagem;
+    $('baixar-pontos').textContent = arq.botao;
+  }
+
+  function prepararAbas() {
+    document.querySelectorAll('.aba[data-formato]').forEach((aba) => aba.addEventListener('click', () => {
+      if (aba.disabled || estado.aba === aba.dataset.formato) return;
+      estado.aba = aba.dataset.formato;
+      document.querySelectorAll('.aba[data-formato]').forEach((a) => {
+        const ativa = a === aba;
+        a.classList.toggle('ativa', ativa);
+        a.setAttribute('aria-selected', String(ativa));
+        $(a.getAttribute('aria-controls')).hidden = !ativa;
+      });
+      if (estado.resultado) desenharPreviaSaida(estado.resultado);
+    }));
   }
 
   function textoRelatorio(r) {
@@ -529,13 +585,15 @@
     for (let f = 18; f <= 25; f++) $('op-fuso-pontos').add(new Option(`${f} (MC ${RTK.geodesia.meridianoCentral(f)}°)`, String(f)));
 
     prepararEscolhas();
+    prepararAbas();
     prepararSoltar($('soltar-ppp'), $('arquivo-ppp'), carregarPpp);
     prepararSoltar($('soltar-pontos'), $('arquivo-pontos'), carregarPontos);
 
     ['base-norte', 'base-leste', 'base-h', 'base-H', 'base-modelo', 'prov-norte', 'prov-leste', 'prov-h']
       .forEach((id) => $(id).addEventListener('input', recalcular));
     ['base-fuso', 'base-hemisferio', 'op-grade', 'op-incluir-base', 'exp-extensao', 'exp-ordem', 'exp-separador',
-      'exp-formato-geo', 'exp-cabecalho', 'exp-codigo', 'exp-geo', 'exp-outra-altura', 'exp-manter-fuso', 'op-fuso-pontos']
+      'exp-formato-geo', 'exp-cabecalho', 'exp-codigo', 'exp-geo', 'exp-outra-altura', 'exp-manter-fuso', 'op-fuso-pontos',
+      'kml-altura', 'kml-base', 'kml-nome', 'kml-pastas', 'kml-balao']
       .forEach((id) => $(id).addEventListener('change', recalcular));
     $('exp-decimal').addEventListener('change', () => { evitarConflitoDecimal(); recalcular(); });
     $('base-tipo').addEventListener('change', () => { atualizarRotulos(); recalcular(); });
@@ -547,11 +605,13 @@
 
     $('baixar-pontos').addEventListener('click', () => {
       const r = estado.resultado;
-      if (r) baixar(nomeSaida(), textoSaida(r));
+      if (!r) return;
+      const arq = arquivoAtual(r);
+      baixar(arq.nome, arq.conteudo, arq.tipo);
     });
     $('baixar-relatorio').addEventListener('click', () => {
       const r = estado.resultado;
-      if (r) baixar(nomeSaida().replace(/\.[^.]+$/, '') + '_relatorio.txt', textoRelatorio(r));
+      if (r) baixar(nomeSaida('txt').replace(/\.txt$/, '') + '_relatorio.txt', textoRelatorio(r));
     });
 
     if (location.protocol.startsWith('http')) {
