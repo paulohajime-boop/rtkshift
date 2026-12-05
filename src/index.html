@@ -102,14 +102,16 @@
 
     <section id="aj-exportar">
       <h3>Exportação</h3>
-      <p>O arquivo corrigido leva <strong>só valores calculados</strong>: nome, Norte, Leste e altura, com 3 casas decimais (milímetro). Como opções:</p>
+      <p>A caixa <em>Exportar</em> tem uma aba para cada formato. Por enquanto funciona a aba <strong>Formato de texto</strong>; Google Earth, QGIS / ArcGIS e AutoCAD aparecem como “em breve”.</p>
+      <p>O arquivo corrigido leva <strong>só valores calculados</strong>: nome, Norte, Leste e altura, com 3 casas decimais (milímetro). Na aba <strong>Formato de texto</strong>, clique no botão da opção desejada:</p>
       <ul>
-        <li><strong>Código</strong>, <strong>latitude/longitude recalculadas</strong> (no formato da entrada ou em graus decimais) e a <strong>outra altura</strong>.</li>
-        <li><strong>Base corrigida</strong> como primeira linha.</li>
-        <li>Ordem <strong>Norte, Leste</strong> ou <strong>Leste, Norte</strong>; separador; decimal com ponto ou vírgula; cabeçalho.</li>
+        <li><strong>Extensão</strong>: .txt ou .csv. Já vem com a extensão do arquivo de entrada.</li>
+        <li><strong>Coordenadas</strong>: N, E (Norte, Leste) ou E, N (Leste, Norte).</li>
+        <li><strong>Separador</strong> e <strong>Decimal</strong>. A vírgula não pode ser as duas coisas ao mesmo tempo: com decimal vírgula, o botão “Vírgula” do separador fica desativado.</li>
+        <li><strong>Incluir</strong>: a <strong>base corrigida</strong> como primeira linha, o <strong>código</strong>, o <strong>cabeçalho</strong>, a <strong>latitude/longitude recalculadas</strong> (ao marcar, aparece a escolha entre graus:min:seg, no formato da entrada, e graus decimais) e a <strong>outra altura</strong>. Quando os pontos foram gravados em outro fuso UTM, aparece também <strong>Manter no fuso dos pontos</strong>.</li>
         <li>As colunas marcadas como <em>Atributo</em> ou <em>Status</em> vão no fim da linha.</li>
       </ul>
-      <p>A prévia mostra as primeiras linhas exatamente como serão gravadas. O <strong>relatório (.txt)</strong> registra a base, os deltas, as opções e os avisos.</p>
+      <p>A prévia mostra o nome do arquivo e as linhas exatamente como serão gravadas (até 200; role dentro dela para ver mais). O link <strong>Baixar relatório (.txt)</strong> grava a base, os deltas, as opções e os avisos.</p>
     </section>
 
     <section id="aj-avisos">
@@ -232,36 +234,51 @@
 
       <fieldset class="exportar">
         <legend>Exportar</legend>
+        <div class="abas" role="tablist" aria-label="Formato do arquivo">
+          <button type="button" class="aba ativa" role="tab" aria-selected="true">Formato de texto<small>(.txt / .csv)</small></button>
+          <button type="button" class="aba" role="tab" aria-selected="false" disabled title="Em breve">Google Earth<small>KML (.kml) · em breve</small></button>
+          <button type="button" class="aba" role="tab" aria-selected="false" disabled title="Em breve">QGIS / ArcGIS<small>Shapefile (.zip) · em breve</small></button>
+          <button type="button" class="aba" role="tab" aria-selected="false" disabled title="Em breve">AutoCAD<small>script de pontos (.scr) · em breve</small></button>
+        </div>
+        <!-- Cada <select> escondido guarda o valor; os botões de escolha são desenhados a partir dele (app.js). -->
         <div class="exportar-linha">
-          <label>Coordenadas<select id="exp-ordem">
-            <option value="NE">Norte, Leste</option>
-            <option value="EN">Leste, Norte</option>
-          </select></label>
-          <label>Separador<select id="exp-separador"></select></label>
-          <label>Decimal<select id="exp-decimal">
+          <div class="campo-escolha"><span>Extensão</span><select id="exp-extensao" hidden>
+            <option value="txt">.txt</option>
+            <option value="csv">.csv</option>
+          </select></div>
+          <div class="campo-escolha"><span>Coordenadas</span><select id="exp-ordem" hidden>
+            <option value="NE">N, E</option>
+            <option value="EN">E, N</option>
+          </select></div>
+          <div class="campo-escolha"><span>Separador</span><select id="exp-separador" hidden></select></div>
+          <div class="campo-escolha"><span>Decimal</span><select id="exp-decimal" hidden>
             <option value="ponto">Ponto</option>
             <option value="virgula">Vírgula</option>
-          </select></label>
-          <label>Latitude/longitude<select id="exp-formato-geo">
-            <option value="gms">Graus:min:seg</option>
-            <option value="decimal">Graus decimais</option>
-          </select></label>
+          </select></div>
         </div>
         <div class="exportar-linha caixas">
-          <label class="caixa"><input type="checkbox" id="exp-cabecalho"> Cabeçalho</label>
-          <label class="caixa"><input type="checkbox" id="exp-codigo"> Código</label>
-          <label class="caixa"><input type="checkbox" id="exp-geo"> Latitude/longitude (recalculadas)</label>
-          <label class="caixa"><input type="checkbox" id="exp-outra-altura"> <span id="rotulo-outra-altura">Altura elipsoidal</span></label>
+          <span class="rotulo-grupo">Incluir</span>
           <label class="caixa"><input type="checkbox" id="op-incluir-base"> Base corrigida</label>
+          <label class="caixa"><input type="checkbox" id="exp-codigo"> Código</label>
+          <label class="caixa"><input type="checkbox" id="exp-cabecalho"> Cabeçalho</label>
+          <label class="caixa"><input type="checkbox" id="exp-outra-altura"> <span id="rotulo-outra-altura">Altura elipsoidal</span></label>
+          <span class="caixa-com-escolha">
+            <label class="caixa"><input type="checkbox" id="exp-geo"> Latitude/longitude (recalculadas)</label>
+            <span class="campo-escolha" id="campo-formato-geo" hidden><select id="exp-formato-geo" hidden>
+              <option value="gms">Graus:min:seg</option>
+              <option value="decimal">Graus decimais</option>
+            </select></span>
+          </span>
           <label class="caixa" id="caixa-manter-fuso" hidden><input type="checkbox" id="exp-manter-fuso"> <span id="rotulo-manter-fuso">Manter no fuso dos pontos</span></label>
         </div>
-        <p class="dica">Saem só valores calculados (3 casas decimais) e as colunas marcadas como atributo ou status. Prévia:</p>
+        <p class="dica">Saem só valores calculados (3 casas decimais) e as colunas marcadas como atributo ou status.</p>
+        <div class="previa-cab"><span class="dica">Prévia de <strong id="previa-nome"></strong></span><span class="dica" id="previa-contagem"></span></div>
         <pre class="previa-saida" id="previa-saida"></pre>
       </fieldset>
 
       <div class="acoes">
-        <button class="botao" id="baixar-pontos">Baixar arquivo corrigido</button>
-        <button class="botao botao-claro" id="baixar-relatorio">Baixar relatório (.txt)</button>
+        <button class="botao" id="baixar-pontos">Baixar arquivo de texto</button>
+        <button class="botao-link" id="baixar-relatorio">Baixar relatório (.txt)</button>
       </div>
     </div>
   </section>

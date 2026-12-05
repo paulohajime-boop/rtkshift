@@ -162,6 +162,7 @@
       $('exp-geo').checked = temGeo;
       $('exp-cabecalho').checked = estado.dados.cabecalho;
       $('exp-manter-fuso').checked = false;
+      $('exp-extensao').value = /\.csv$/i.test(estado.nomePontos) ? 'csv' : 'txt';
       $('op-fuso-pontos').value = 'auto';
       $('fuso-seletor').hidden = true;
     }
@@ -178,6 +179,50 @@
     const opcaoVirgula = [...$('exp-separador').options].find((o) => o.value === 'virgula');
     opcaoVirgula.disabled = decimalVirgula;
     if (decimalVirgula && $('exp-separador').value === 'virgula') $('exp-separador').value = 'pontoevirgula';
+  }
+
+  // ---------- botões de escolha ----------
+  // Cada <select> escondido continua guardando o valor (e as opções desativadas);
+  // os botões só o mostram e o alteram.
+  const ESCOLHAS = ['exp-extensao', 'exp-ordem', 'exp-separador', 'exp-decimal', 'exp-formato-geo'];
+
+  function prepararEscolhas() {
+    for (const id of ESCOLHAS) {
+      const sel = $(id);
+      const grupo = document.createElement('div');
+      grupo.className = 'escolha';
+      grupo.setAttribute('role', 'radiogroup');
+      grupo.setAttribute('aria-label', sel.parentElement.querySelector('span')?.textContent || 'Formato da latitude/longitude');
+      for (const op of sel.options) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = op.textContent;
+        b.dataset.valor = op.value;
+        b.setAttribute('role', 'radio');
+        b.addEventListener('click', () => {
+          if (sel.value === op.value || op.disabled) return;
+          sel.value = op.value;
+          sel.dispatchEvent(new Event('change'));
+        });
+        grupo.appendChild(b);
+      }
+      sel.after(grupo);
+    }
+  }
+
+  function sincronizarEscolhas() {
+    for (const id of ESCOLHAS) {
+      const sel = $(id);
+      for (const b of sel.nextElementSibling.children) {
+        const op = [...sel.options].find((o) => o.value === b.dataset.valor);
+        const on = sel.value === b.dataset.valor;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-checked', String(on));
+        b.disabled = !!op?.disabled;
+      }
+    }
+    // O formato da lat/lon só aparece quando a lat/lon vai para a saída.
+    $('campo-formato-geo').hidden = !$('exp-geo').checked;
   }
 
   function indicePrimeiraLinha() {
@@ -268,6 +313,7 @@
   let versaoCalculo = 0;
   async function recalcular() {
     const minhaVersao = ++versaoCalculo;
+    sincronizarEscolhas();
     const tipoAltura = document.querySelector('input[name=tipo-altura]:checked').value;
     const pontoAPonto = document.querySelector('input[name=conversao]:checked').value === 'ponto';
     const usaConvertida = tipoAltura === 'convertida' || $('exp-outra-altura').checked;
@@ -316,7 +362,7 @@
       r.opcoes = { tipoAltura, pontoAPonto: !!grade, nomeGrade, base };
       estado.resultado = r;
       desenharResultado(r);
-      $('previa-saida').textContent = textoSaida(r).split(/\r?\n/).slice(0, 6).join('\n');
+      desenharPreviaSaida(r);
       vazio.hidden = true;
       painel.hidden = false;
     } catch (e) {
@@ -393,7 +439,20 @@
   function nomeSaida() {
     const nome = estado.nomePontos || 'pontos.txt';
     const i = nome.lastIndexOf('.');
-    return i > 0 ? nome.slice(0, i) + '_corrigido' + nome.slice(i) : nome + '_corrigido.txt';
+    return (i > 0 ? nome.slice(0, i) : nome) + '_corrigido.' + $('exp-extensao').value;
+  }
+
+  const LIMITE_PREVIA = 200;
+  function desenharPreviaSaida(r) {
+    const linhas = textoSaida(r).split(/\r?\n/);
+    if (linhas[linhas.length - 1] === '') linhas.pop();
+    const nDados = linhas.length - ($('exp-cabecalho').checked ? 1 : 0);
+    $('previa-saida').textContent = linhas.slice(0, LIMITE_PREVIA).join('\n');
+    $('previa-nome').textContent = nomeSaida();
+    $('previa-contagem').textContent = linhas.length > LIMITE_PREVIA
+      ? `primeiras ${LIMITE_PREVIA} de ${nDados} linhas`
+      : `${nDados} ${nDados === 1 ? 'linha' : 'linhas'}`;
+    $('baixar-pontos').textContent = `Baixar arquivo de texto (.${$('exp-extensao').value})`;
   }
 
   function textoRelatorio(r) {
@@ -463,18 +522,19 @@
     $('base-fuso').value = '22';
     for (const [v, t] of Object.entries(RTK.pontos.SEPARADORES)) {
       $('op-separador').add(new Option(t.rotulo, v));
-      $('exp-separador').add(new Option(t.rotulo, v));
+      $('exp-separador').add(new Option(t.rotulo.replace(/\s*\(.*\)$/, ''), v));
     }
     for (const [v, t] of Object.entries(GRADES)) $('op-grade').add(new Option(t, v));
     $('op-fuso-pontos').add(new Option('Automático (pela base provisória)', 'auto'));
     for (let f = 18; f <= 25; f++) $('op-fuso-pontos').add(new Option(`${f} (MC ${RTK.geodesia.meridianoCentral(f)}°)`, String(f)));
 
+    prepararEscolhas();
     prepararSoltar($('soltar-ppp'), $('arquivo-ppp'), carregarPpp);
     prepararSoltar($('soltar-pontos'), $('arquivo-pontos'), carregarPontos);
 
     ['base-norte', 'base-leste', 'base-h', 'base-H', 'base-modelo', 'prov-norte', 'prov-leste', 'prov-h']
       .forEach((id) => $(id).addEventListener('input', recalcular));
-    ['base-fuso', 'base-hemisferio', 'op-grade', 'op-incluir-base', 'exp-ordem', 'exp-separador',
+    ['base-fuso', 'base-hemisferio', 'op-grade', 'op-incluir-base', 'exp-extensao', 'exp-ordem', 'exp-separador',
       'exp-formato-geo', 'exp-cabecalho', 'exp-codigo', 'exp-geo', 'exp-outra-altura', 'exp-manter-fuso', 'op-fuso-pontos']
       .forEach((id) => $(id).addEventListener('change', recalcular));
     $('exp-decimal').addEventListener('change', () => { evitarConflitoDecimal(); recalcular(); });

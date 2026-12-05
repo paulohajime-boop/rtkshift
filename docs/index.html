@@ -168,22 +168,56 @@ dialog.ajuda::backdrop { background: rgba(0, 0, 0, .55); }
 .ajuda dd { margin: 2px 0 0 0; color: var(--texto-suave); }
 .ajuda code { font-family: ui-monospace, Consolas, monospace; font-size: 12.5px; background: var(--fundo); padding: 1px 5px; border-radius: 4px; }
 .ajuda .nota { background: var(--info-fundo); color: var(--info); border-radius: 8px; padding: 8px 12px; }
-fieldset.exportar { margin-top: 16px; }
 .fuso-pontos { margin-top: 12px; font-size: 13px; color: var(--texto-suave); }
 .fuso-pontos p { margin: 0; }
 .fuso-pontos.diferente { background: var(--info-fundo); color: var(--info); border-radius: 8px; padding: 10px 12px; font-size: 14px; }
 .fuso-pontos a { color: inherit; font-weight: 600; }
 .fuso-pontos label { margin-top: 8px; max-width: 320px; }
-.exportar-linha { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; }
-.exportar-linha.caixas { display: flex; flex-wrap: wrap; gap: 8px 20px; }
-@media (max-width: 760px) { .exportar-linha { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Caixa Exportar: espaços de 8 px (dentro do grupo) e 16 px (entre grupos); alturas 24/32/40; letras 12/13/14. */
+fieldset.exportar { margin-top: 16px; gap: 16px; padding: 14px 16px 16px; }
+.abas { display: flex; gap: 4px; border-bottom: 1px solid var(--borda); flex-wrap: wrap; }
+.aba {
+  flex: 1; font: inherit; font-size: 14px; color: var(--texto-suave);
+  background: none; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0;
+  padding: 8px 10px; margin-bottom: -1px; cursor: pointer;
+}
+.aba small { display: block; font-size: 12px; font-weight: 400; margin-top: 1px; opacity: .85; }
+.aba.ativa { background: var(--superficie); border-color: var(--borda); color: var(--texto); font-weight: 600; }
+.aba:hover:not(.ativa):not(:disabled) { color: var(--texto); background: var(--fundo); }
+.aba:disabled { cursor: default; opacity: .55; }
+.exportar-linha { display: flex; flex-wrap: wrap; gap: 16px 20px; align-items: flex-end; }
+.campo-escolha { display: flex; flex-direction: column; gap: 8px; font-size: 13px; color: var(--texto-suave); min-width: 0; }
+.escolha { display: inline-flex; align-self: flex-start; border: 1px solid var(--borda); border-radius: 7px; overflow: hidden; }
+.escolha button {
+  font: inherit; font-size: 14px; height: 32px; padding: 0 12px; white-space: nowrap; cursor: pointer;
+  background: var(--superficie); color: var(--texto); border: 0; border-left: 1px solid var(--borda);
+}
+.escolha button:first-child { border-left: 0; }
+.escolha button:hover:not(.on):not(:disabled) { background: var(--fundo); }
+.escolha button.on { background: var(--primaria-clara); color: var(--primaria); font-weight: 600; }
+.escolha button:disabled { color: var(--texto-suave); opacity: .45; cursor: not-allowed; }
+.escolha button:focus-visible { outline: 2px solid var(--primaria); outline-offset: -2px; }
+.exportar-linha.caixas { gap: 8px 14px; align-items: center; }
+.exportar-linha.caixas .rotulo-grupo { width: 100%; font-size: 13px; color: var(--texto-suave); }
+.exportar-linha.caixas label.caixa { min-height: 34px; } /* mesma altura dos botões de escolha: a linha não pula */
+.caixa-com-escolha { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; } /* caixa e formato descem juntos */
+.caixa-com-escolha .escolha button { padding: 0 8px; }
+fieldset.exportar > .dica { margin: -8px 0 0; }
+.previa-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 24px; margin-bottom: -8px; flex-wrap: wrap; }
+.previa-cab .dica { margin: 0; }
 .previa-saida {
-  margin: 0; padding: 8px 10px;
+  margin: 0; padding: 8px 10px; height: 220px; overflow: auto;
   background: var(--fundo); border: 1px solid var(--borda); border-radius: 7px;
   font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
-  overflow-x: auto; white-space: pre; color: var(--texto);
+  white-space: pre; color: var(--texto);
 }
-.acoes { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.acoes { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; align-items: center; justify-content: space-between; }
+.acoes .botao { height: 40px; padding: 0 18px; font-size: 14px; }
+.botao-link {
+  font: inherit; font-size: 14px; background: none; border: 0; padding: 0 4px; cursor: pointer;
+  color: var(--primaria); text-decoration: underline; text-underline-offset: 3px;
+}
+.botao-link:hover { color: var(--primaria-escura); }
 .botao {
   font: inherit; font-weight: 600;
   border: 1px solid var(--primaria);
@@ -299,14 +333,16 @@ fieldset.exportar { margin-top: 16px; }
 
     <section id="aj-exportar">
       <h3>Exportação</h3>
-      <p>O arquivo corrigido leva <strong>só valores calculados</strong>: nome, Norte, Leste e altura, com 3 casas decimais (milímetro). Como opções:</p>
+      <p>A caixa <em>Exportar</em> tem uma aba para cada formato. Por enquanto funciona a aba <strong>Formato de texto</strong>; Google Earth, QGIS / ArcGIS e AutoCAD aparecem como “em breve”.</p>
+      <p>O arquivo corrigido leva <strong>só valores calculados</strong>: nome, Norte, Leste e altura, com 3 casas decimais (milímetro). Na aba <strong>Formato de texto</strong>, clique no botão da opção desejada:</p>
       <ul>
-        <li><strong>Código</strong>, <strong>latitude/longitude recalculadas</strong> (no formato da entrada ou em graus decimais) e a <strong>outra altura</strong>.</li>
-        <li><strong>Base corrigida</strong> como primeira linha.</li>
-        <li>Ordem <strong>Norte, Leste</strong> ou <strong>Leste, Norte</strong>; separador; decimal com ponto ou vírgula; cabeçalho.</li>
+        <li><strong>Extensão</strong>: .txt ou .csv. Já vem com a extensão do arquivo de entrada.</li>
+        <li><strong>Coordenadas</strong>: N, E (Norte, Leste) ou E, N (Leste, Norte).</li>
+        <li><strong>Separador</strong> e <strong>Decimal</strong>. A vírgula não pode ser as duas coisas ao mesmo tempo: com decimal vírgula, o botão “Vírgula” do separador fica desativado.</li>
+        <li><strong>Incluir</strong>: a <strong>base corrigida</strong> como primeira linha, o <strong>código</strong>, o <strong>cabeçalho</strong>, a <strong>latitude/longitude recalculadas</strong> (ao marcar, aparece a escolha entre graus:min:seg, no formato da entrada, e graus decimais) e a <strong>outra altura</strong>. Quando os pontos foram gravados em outro fuso UTM, aparece também <strong>Manter no fuso dos pontos</strong>.</li>
         <li>As colunas marcadas como <em>Atributo</em> ou <em>Status</em> vão no fim da linha.</li>
       </ul>
-      <p>A prévia mostra as primeiras linhas exatamente como serão gravadas. O <strong>relatório (.txt)</strong> registra a base, os deltas, as opções e os avisos.</p>
+      <p>A prévia mostra o nome do arquivo e as linhas exatamente como serão gravadas (até 200; role dentro dela para ver mais). O link <strong>Baixar relatório (.txt)</strong> grava a base, os deltas, as opções e os avisos.</p>
     </section>
 
     <section id="aj-avisos">
@@ -429,36 +465,51 @@ fieldset.exportar { margin-top: 16px; }
 
       <fieldset class="exportar">
         <legend>Exportar</legend>
+        <div class="abas" role="tablist" aria-label="Formato do arquivo">
+          <button type="button" class="aba ativa" role="tab" aria-selected="true">Formato de texto<small>(.txt / .csv)</small></button>
+          <button type="button" class="aba" role="tab" aria-selected="false" disabled title="Em breve">Google Earth<small>KML (.kml) · em breve</small></button>
+          <button type="button" class="aba" role="tab" aria-selected="false" disabled title="Em breve">QGIS / ArcGIS<small>Shapefile (.zip) · em breve</small></button>
+          <button type="button" class="aba" role="tab" aria-selected="false" disabled title="Em breve">AutoCAD<small>script de pontos (.scr) · em breve</small></button>
+        </div>
+        <!-- Cada <select> escondido guarda o valor; os botões de escolha são desenhados a partir dele (app.js). -->
         <div class="exportar-linha">
-          <label>Coordenadas<select id="exp-ordem">
-            <option value="NE">Norte, Leste</option>
-            <option value="EN">Leste, Norte</option>
-          </select></label>
-          <label>Separador<select id="exp-separador"></select></label>
-          <label>Decimal<select id="exp-decimal">
+          <div class="campo-escolha"><span>Extensão</span><select id="exp-extensao" hidden>
+            <option value="txt">.txt</option>
+            <option value="csv">.csv</option>
+          </select></div>
+          <div class="campo-escolha"><span>Coordenadas</span><select id="exp-ordem" hidden>
+            <option value="NE">N, E</option>
+            <option value="EN">E, N</option>
+          </select></div>
+          <div class="campo-escolha"><span>Separador</span><select id="exp-separador" hidden></select></div>
+          <div class="campo-escolha"><span>Decimal</span><select id="exp-decimal" hidden>
             <option value="ponto">Ponto</option>
             <option value="virgula">Vírgula</option>
-          </select></label>
-          <label>Latitude/longitude<select id="exp-formato-geo">
-            <option value="gms">Graus:min:seg</option>
-            <option value="decimal">Graus decimais</option>
-          </select></label>
+          </select></div>
         </div>
         <div class="exportar-linha caixas">
-          <label class="caixa"><input type="checkbox" id="exp-cabecalho"> Cabeçalho</label>
-          <label class="caixa"><input type="checkbox" id="exp-codigo"> Código</label>
-          <label class="caixa"><input type="checkbox" id="exp-geo"> Latitude/longitude (recalculadas)</label>
-          <label class="caixa"><input type="checkbox" id="exp-outra-altura"> <span id="rotulo-outra-altura">Altura elipsoidal</span></label>
+          <span class="rotulo-grupo">Incluir</span>
           <label class="caixa"><input type="checkbox" id="op-incluir-base"> Base corrigida</label>
+          <label class="caixa"><input type="checkbox" id="exp-codigo"> Código</label>
+          <label class="caixa"><input type="checkbox" id="exp-cabecalho"> Cabeçalho</label>
+          <label class="caixa"><input type="checkbox" id="exp-outra-altura"> <span id="rotulo-outra-altura">Altura elipsoidal</span></label>
+          <span class="caixa-com-escolha">
+            <label class="caixa"><input type="checkbox" id="exp-geo"> Latitude/longitude (recalculadas)</label>
+            <span class="campo-escolha" id="campo-formato-geo" hidden><select id="exp-formato-geo" hidden>
+              <option value="gms">Graus:min:seg</option>
+              <option value="decimal">Graus decimais</option>
+            </select></span>
+          </span>
           <label class="caixa" id="caixa-manter-fuso" hidden><input type="checkbox" id="exp-manter-fuso"> <span id="rotulo-manter-fuso">Manter no fuso dos pontos</span></label>
         </div>
-        <p class="dica">Saem só valores calculados (3 casas decimais) e as colunas marcadas como atributo ou status. Prévia:</p>
+        <p class="dica">Saem só valores calculados (3 casas decimais) e as colunas marcadas como atributo ou status.</p>
+        <div class="previa-cab"><span class="dica">Prévia de <strong id="previa-nome"></strong></span><span class="dica" id="previa-contagem"></span></div>
         <pre class="previa-saida" id="previa-saida"></pre>
       </fieldset>
 
       <div class="acoes">
-        <button class="botao" id="baixar-pontos">Baixar arquivo corrigido</button>
-        <button class="botao botao-claro" id="baixar-relatorio">Baixar relatório (.txt)</button>
+        <button class="botao" id="baixar-pontos">Baixar arquivo de texto</button>
+        <button class="botao-link" id="baixar-relatorio">Baixar relatório (.txt)</button>
       </div>
     </div>
   </section>
@@ -1591,6 +1642,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
       $('exp-geo').checked = temGeo;
       $('exp-cabecalho').checked = estado.dados.cabecalho;
       $('exp-manter-fuso').checked = false;
+      $('exp-extensao').value = /\.csv$/i.test(estado.nomePontos) ? 'csv' : 'txt';
       $('op-fuso-pontos').value = 'auto';
       $('fuso-seletor').hidden = true;
     }
@@ -1607,6 +1659,50 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     const opcaoVirgula = [...$('exp-separador').options].find((o) => o.value === 'virgula');
     opcaoVirgula.disabled = decimalVirgula;
     if (decimalVirgula && $('exp-separador').value === 'virgula') $('exp-separador').value = 'pontoevirgula';
+  }
+
+  // ---------- botões de escolha ----------
+  // Cada <select> escondido continua guardando o valor (e as opções desativadas);
+  // os botões só o mostram e o alteram.
+  const ESCOLHAS = ['exp-extensao', 'exp-ordem', 'exp-separador', 'exp-decimal', 'exp-formato-geo'];
+
+  function prepararEscolhas() {
+    for (const id of ESCOLHAS) {
+      const sel = $(id);
+      const grupo = document.createElement('div');
+      grupo.className = 'escolha';
+      grupo.setAttribute('role', 'radiogroup');
+      grupo.setAttribute('aria-label', sel.parentElement.querySelector('span')?.textContent || 'Formato da latitude/longitude');
+      for (const op of sel.options) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = op.textContent;
+        b.dataset.valor = op.value;
+        b.setAttribute('role', 'radio');
+        b.addEventListener('click', () => {
+          if (sel.value === op.value || op.disabled) return;
+          sel.value = op.value;
+          sel.dispatchEvent(new Event('change'));
+        });
+        grupo.appendChild(b);
+      }
+      sel.after(grupo);
+    }
+  }
+
+  function sincronizarEscolhas() {
+    for (const id of ESCOLHAS) {
+      const sel = $(id);
+      for (const b of sel.nextElementSibling.children) {
+        const op = [...sel.options].find((o) => o.value === b.dataset.valor);
+        const on = sel.value === b.dataset.valor;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-checked', String(on));
+        b.disabled = !!op?.disabled;
+      }
+    }
+    // O formato da lat/lon só aparece quando a lat/lon vai para a saída.
+    $('campo-formato-geo').hidden = !$('exp-geo').checked;
   }
 
   function indicePrimeiraLinha() {
@@ -1697,6 +1793,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
   let versaoCalculo = 0;
   async function recalcular() {
     const minhaVersao = ++versaoCalculo;
+    sincronizarEscolhas();
     const tipoAltura = document.querySelector('input[name=tipo-altura]:checked').value;
     const pontoAPonto = document.querySelector('input[name=conversao]:checked').value === 'ponto';
     const usaConvertida = tipoAltura === 'convertida' || $('exp-outra-altura').checked;
@@ -1745,7 +1842,7 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
       r.opcoes = { tipoAltura, pontoAPonto: !!grade, nomeGrade, base };
       estado.resultado = r;
       desenharResultado(r);
-      $('previa-saida').textContent = textoSaida(r).split(/\r?\n/).slice(0, 6).join('\n');
+      desenharPreviaSaida(r);
       vazio.hidden = true;
       painel.hidden = false;
     } catch (e) {
@@ -1822,7 +1919,20 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
   function nomeSaida() {
     const nome = estado.nomePontos || 'pontos.txt';
     const i = nome.lastIndexOf('.');
-    return i > 0 ? nome.slice(0, i) + '_corrigido' + nome.slice(i) : nome + '_corrigido.txt';
+    return (i > 0 ? nome.slice(0, i) : nome) + '_corrigido.' + $('exp-extensao').value;
+  }
+
+  const LIMITE_PREVIA = 200;
+  function desenharPreviaSaida(r) {
+    const linhas = textoSaida(r).split(/\r?\n/);
+    if (linhas[linhas.length - 1] === '') linhas.pop();
+    const nDados = linhas.length - ($('exp-cabecalho').checked ? 1 : 0);
+    $('previa-saida').textContent = linhas.slice(0, LIMITE_PREVIA).join('\n');
+    $('previa-nome').textContent = nomeSaida();
+    $('previa-contagem').textContent = linhas.length > LIMITE_PREVIA
+      ? `primeiras ${LIMITE_PREVIA} de ${nDados} linhas`
+      : `${nDados} ${nDados === 1 ? 'linha' : 'linhas'}`;
+    $('baixar-pontos').textContent = `Baixar arquivo de texto (.${$('exp-extensao').value})`;
   }
 
   function textoRelatorio(r) {
@@ -1892,18 +2002,19 @@ H4sIAAAAAAACCoS9DXgV1dU9fu7NB9bED6yJFpSEVlSiFZWAghJUrAQVlGCNSrCCEiygBmsoBmsQwZIo
     $('base-fuso').value = '22';
     for (const [v, t] of Object.entries(RTK.pontos.SEPARADORES)) {
       $('op-separador').add(new Option(t.rotulo, v));
-      $('exp-separador').add(new Option(t.rotulo, v));
+      $('exp-separador').add(new Option(t.rotulo.replace(/\s*\(.*\)$/, ''), v));
     }
     for (const [v, t] of Object.entries(GRADES)) $('op-grade').add(new Option(t, v));
     $('op-fuso-pontos').add(new Option('Automático (pela base provisória)', 'auto'));
     for (let f = 18; f <= 25; f++) $('op-fuso-pontos').add(new Option(`${f} (MC ${RTK.geodesia.meridianoCentral(f)}°)`, String(f)));
 
+    prepararEscolhas();
     prepararSoltar($('soltar-ppp'), $('arquivo-ppp'), carregarPpp);
     prepararSoltar($('soltar-pontos'), $('arquivo-pontos'), carregarPontos);
 
     ['base-norte', 'base-leste', 'base-h', 'base-H', 'base-modelo', 'prov-norte', 'prov-leste', 'prov-h']
       .forEach((id) => $(id).addEventListener('input', recalcular));
-    ['base-fuso', 'base-hemisferio', 'op-grade', 'op-incluir-base', 'exp-ordem', 'exp-separador',
+    ['base-fuso', 'base-hemisferio', 'op-grade', 'op-incluir-base', 'exp-extensao', 'exp-ordem', 'exp-separador',
       'exp-formato-geo', 'exp-cabecalho', 'exp-codigo', 'exp-geo', 'exp-outra-altura', 'exp-manter-fuso', 'op-fuso-pontos']
       .forEach((id) => $(id).addEventListener('change', recalcular));
     $('exp-decimal').addEventListener('change', () => { evitarConflitoDecimal(); recalcular(); });
